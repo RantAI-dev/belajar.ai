@@ -11,9 +11,13 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use belajar_core::calendar::jakarta_date;
-use belajar_core::mastery::{mastery_level, mastery_percent, trend};
+use belajar_core::mastery::{mastery_level, mastery_percent, needs_refresh, trend};
 use belajar_core::period::{self, Window};
-use belajar_core::streak::streak_days;
+use belajar_core::rewards::{
+    BadgeInputs, DEFAULT_ACCESSORY, MAX_STREAK_SHIELDS, REFRESH_AFTER_DAYS, WEEKLY_GOAL_DAYS,
+    WEEKLY_GOAL_STARS, evaluate_badges, level_for_stars,
+};
+use belajar_core::streak::streak_days_with_shields;
 use belajar_core::subject::{self, SUBJECTS};
 use belajar_ports::lessons::LessonStep;
 use belajar_ports::progress::{
@@ -26,11 +30,14 @@ use crate::RequestId;
 use crate::api_error::ErrorBody;
 use crate::current_student::CurrentStudent;
 use crate::routes::progress_dto::{
-    ActivityDto, ActivityWindowDto, ChapterProgressDto, DayActivityDto, PeriodSummaryDto,
-    ProgressDto, RecentSessionDto, SessionKindDto, SubjectProgressDto, TopicProgressDto,
+    ActivityDto, ActivityWindowDto, BadgeDto, ChapterProgressDto, DayActivityDto, ExplorerLevelDto,
+    PeriodSummaryDto, ProgressDto, RecentSessionDto, SessionKindDto, SubjectProgressDto,
+    TopicProgressDto, WeeklyDayDto, WeeklyGoalDto,
 };
+use crate::routes::rewards::shop_items_dto;
 use crate::state::AppState;
 use crate::store_errors;
+use crate::wire::mastery::MasteryLevelDto;
 
 /// How many topics "Latih lagi" and chapters "Lanjutkan" show.
 const NEXT_STEPS: usize = 3;
@@ -65,14 +72,25 @@ fn percent_or_null(tally: Tally) -> Option<u32> {
     (tally.attempts > 0).then(|| mastery_percent(tally.correct, tally.attempts))
 }
 
-fn topic_dto(topic: &TopicProgress) -> TopicProgressDto {
+fn topic_dto(topic: &TopicProgress, now: DateTime<Utc>) -> TopicProgressDto {
+    // Use rolling last-10 answers when available so early mistakes never trap a student once they
+    // have mastered the material; fall back to all-time totals in synthetic fixtures.
+    let basis = if topic.recent.attempts > 0 {
+        topic.recent
+    } else {
+        topic.total
+    };
+    let level = mastery_level(basis.correct, basis.attempts);
+    let days_ago = topic
+        .last_practiced_at
+        .map(|at| now.signed_duration_since(at).num_days());
     TopicProgressDto {
         subject_id: topic.subject_id.clone(),
         topic: topic.topic.clone(),
         attempts: topic.total.attempts,
         correct: topic.total.correct,
-        mastery_percent: mastery_percent(topic.total.correct, topic.total.attempts),
-        level: mastery_level(topic.total.correct, topic.total.attempts).into(),
+        mastery_percent: mastery_percent(basis.correct, basis.attempts),
+        level: level.into(),
         trend: trend(
             (topic.this_week.correct, topic.this_week.attempts),
             (topic.last_week.correct, topic.last_week.attempts),
@@ -81,6 +99,7 @@ fn topic_dto(topic: &TopicProgress) -> TopicProgressDto {
         this_week_percent: percent_or_null(topic.this_week),
         last_week_percent: percent_or_null(topic.last_week),
         last_practiced_at: topic.last_practiced_at,
+        needs_refresh: needs_refresh(level, days_ago, REFRESH_AFTER_DAYS),
     }
 }
 
@@ -128,7 +147,7 @@ fn completed_in(chapter: &ChapterProgress, window: &Window) -> bool {
     chapter.completed_at.is_some_and(|at| window.contains(at))
 }
 
-fn subjects(data: &ProgressData) -> Vec<SubjectProgressDto> {
+fn subjects(data: &ProgressData, now: DateTime<Utc>) -> Vec<SubjectProgressDto> {
     let mut ids: Vec<&str> = data
         .topics
         .iter()
@@ -150,7 +169,7 @@ fn subjects(data: &ProgressData) -> Vec<SubjectProgressDto> {
                 .topics
                 .iter()
                 .filter(|t| t.subject_id == subject_id)
-                .map(topic_dto)
+                .map(|t| topic_dto(t, now))
                 .collect();
             topics.sort_by(weakest_first);
             let chapters: Vec<ChapterProgressDto> = data
@@ -240,7 +259,7 @@ pub(crate) fn progress_dto(
 ) -> ProgressDto {
     let today = jakarta_date(now);
     let week = &windows.this_week;
-    let subjects = subjects(data);
+    let subjects = subjects(data, now);
     let mut practice_again: Vec<TopicProgressDto> = subjects
         .iter()
         .flat_map(|s| s.topics.iter())
@@ -256,8 +275,87 @@ pub(crate) fn progress_dto(
         .take(NEXT_STEPS)
         .map(chapter_dto)
         .collect();
+
+    let streak = streak_days_with_shields(&data.active_days, &data.shielded_days, today);
+    let week_days_active = count_days(data, week);
+    let level_info = level_for_stars(data.stars_total);
+    let wallet_stars = data.stars_total.saturating_sub(data.spent_stars);
+    let equipped = if data.equipped_accessory.is_empty() {
+        DEFAULT_ACCESSORY.to_owned()
+    } else {
+        data.equipped_accessory.clone()
+    };
+
+    let max_mastered_in_subject = subjects
+        .iter()
+        .map(|s| {
+            u32::try_from(
+                s.topics
+                    .iter()
+                    .filter(|t| t.level == MasteryLevelDto::Mastered)
+                    .count(),
+            )
+            .unwrap_or(u32::MAX)
+        })
+        .max()
+        .unwrap_or(0);
+
+    let badges = evaluate_badges(BadgeInputs {
+        questions_asked: data.questions_asked_total,
+        perfect_sets: data.perfect_sets_total,
+        comebacks: data.comebacks_total,
+        streak_days: streak,
+        daily_sweeps: data.daily_sweeps_total,
+        max_mastered_in_subject,
+    })
+    .into_iter()
+    .map(|b| BadgeDto {
+        id: b.id.to_owned(),
+        title: b.title.to_owned(),
+        description: b.description.to_owned(),
+        current: b.current,
+        target: b.target,
+        earned: b.earned,
+    })
+    .collect();
+
+    let weekly_days = week
+        .dates()
+        .into_iter()
+        .map(|on| WeeklyDayDto {
+            on,
+            is_active: data.active_days.contains(&on),
+            is_shielded: data.shielded_days.contains(&on),
+            is_today: on == today,
+        })
+        .collect();
+
     ProgressDto {
-        streak_days: streak_days(&data.active_days, today),
+        streak_days: streak,
+        shields: data.streak_shields,
+        max_shields: MAX_STREAK_SHIELDS,
+        equipped_accessory: equipped.clone(),
+        level: ExplorerLevelDto {
+            level: level_info.level,
+            title: level_info.title.to_owned(),
+            lifetime_stars: data.stars_total,
+            wallet_stars,
+            current_floor: level_info.current_floor,
+            next_level: level_info.next_level,
+            next_title: level_info.next_title.map(str::to_owned),
+            next_threshold: level_info.next_threshold,
+            stars_to_next: level_info.stars_to_next,
+            progress_percent: level_info.progress_percent,
+        },
+        weekly_goal: WeeklyGoalDto {
+            target_days: WEEKLY_GOAL_DAYS,
+            days_active: week_days_active,
+            bonus_stars: WEEKLY_GOAL_STARS,
+            achieved: week_days_active >= WEEKLY_GOAL_DAYS,
+            days: weekly_days,
+        },
+        badges,
+        shop_items: shop_items_dto(&data.owned_items, &equipped),
         week_starts_on: week.first_day,
         week_ends_on: week.last_day,
         this_week: period_summary(
@@ -267,7 +365,7 @@ pub(crate) fn progress_dto(
                 .filter(|c| completed_in(c, week))
                 .count(),
             data.answers_this_week,
-            count_days(data, week),
+            week_days_active,
         ),
         all_time: period_summary(
             data.stars_total,
@@ -307,6 +405,7 @@ mod tests {
             subject_id: subject.into(),
             topic: name.into(),
             total: Tally { correct, attempts },
+            recent: Tally::default(),
             this_week: Tally::default(),
             last_week: Tally::default(),
             last_practiced_at: None,

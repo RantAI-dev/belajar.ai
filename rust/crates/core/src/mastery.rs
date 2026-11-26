@@ -5,6 +5,21 @@
 /// one lucky 4/4 set is not mastery yet.
 pub const MIN_ANSWERS_FOR_MASTERED: u32 = 5;
 
+/// How many most-recent answers per topic decide rolling mastery so early mistakes do not trap a
+/// student forever once they have learned the material.
+pub const ROLLING_MASTERY_WINDOW: u32 = 10;
+
+/// True when a mastered topic has not been practised for at least `refresh_after_days` days.
+#[must_use]
+pub fn needs_refresh(
+    level: MasteryLevel,
+    last_practiced_days_ago: Option<i64>,
+    refresh_after_days: i64,
+) -> bool {
+    level == MasteryLevel::Mastered
+        && last_practiced_days_ago.is_some_and(|days| days >= refresh_after_days)
+}
+
 /// How well a student knows a topic, from never practised to mastered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MasteryLevel {

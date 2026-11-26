@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::Db;
 use crate::activity::active_days;
+use crate::rewards::load_rewards_tx;
 
 fn internal(err: sqlx::Error) -> StoreError {
     StoreError::Internal(err.to_string())
@@ -48,11 +49,21 @@ struct TopicRow {
     topic: String,
     attempts: i32,
     correct: i32,
+    recent_attempts: i64,
+    recent_correct: i64,
     this_attempts: i64,
     this_correct: i64,
     last_attempts: i64,
     last_correct: i64,
     last_practiced_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct BadgeCountsRow {
+    questions_asked: i64,
+    perfect_sets: i64,
+    daily_sweeps: i64,
+    comebacks: i64,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -102,6 +113,7 @@ impl TryFrom<TopicRow> for TopicProgress {
             subject_id: row.subject_id,
             topic: row.topic,
             total: tally(i64::from(row.correct), i64::from(row.attempts))?,
+            recent: tally(row.recent_correct, row.recent_attempts)?,
             this_week: tally(row.this_correct, row.this_attempts)?,
             last_week: tally(row.last_correct, row.last_attempts)?,
             last_practiced_at: row.last_practiced_at,
@@ -210,16 +222,36 @@ impl ProgressStore for Db {
         .await
         .map_err(internal)?;
 
-        // All-time numbers come from `topic_mastery`, the same row Latihan shows; the weekly
-        // ones from the answers of sets submitted in each window.
+        // All-time numbers come from `topic_mastery`, rolling last-10 answers per topic come from
+        // `practice_answers` ordered newest-first, and weekly numbers come from each window.
         let topics = sqlx::query_as::<Postgres, TopicRow>(
             "SELECT m.subject_id, m.topic, m.attempts, m.correct, \
+                    COALESCE(r.recent_attempts, 0) AS recent_attempts, \
+                    COALESCE(r.recent_correct, 0) AS recent_correct, \
                     COALESCE(w.this_attempts, 0) AS this_attempts, \
                     COALESCE(w.this_correct, 0) AS this_correct, \
                     COALESCE(w.last_attempts, 0) AS last_attempts, \
                     COALESCE(w.last_correct, 0) AS last_correct, \
                     w.last_practiced_at \
              FROM topic_mastery m \
+             LEFT JOIN ( \
+                 SELECT subject_id, topic, \
+                        COUNT(*)::bigint AS recent_attempts, \
+                        COUNT(*) FILTER (WHERE is_correct)::bigint AS recent_correct \
+                 FROM ( \
+                     SELECT s.subject_id, s.topic, a.is_correct, \
+                            ROW_NUMBER() OVER ( \
+                                PARTITION BY s.subject_id, s.topic \
+                                ORDER BY s.submitted_at DESC, a.created_at DESC, a.id DESC \
+                            ) AS rn \
+                     FROM practice_answers a \
+                     JOIN practice_sets s \
+                         ON s.id = a.practice_set_id AND s.student_id = $1 \
+                     WHERE a.student_id = $1 AND s.submitted_at IS NOT NULL \
+                 ) ranked \
+                 WHERE rn <= 10 \
+                 GROUP BY subject_id, topic \
+             ) r ON r.subject_id = m.subject_id AND r.topic = m.topic \
              LEFT JOIN ( \
                  SELECT s.subject_id, s.topic, \
                         COUNT(a.id) FILTER (WHERE a.created_at >= $2 AND a.created_at < $3) \
@@ -247,6 +279,28 @@ impl ProgressStore for Db {
         .fetch_all(tx.as_mut())
         .await
         .map_err(internal)?;
+
+        let badge_counts = sqlx::query_as::<Postgres, BadgeCountsRow>(
+            "SELECT \
+                 (SELECT COUNT(*)::bigint FROM messages m \
+                  JOIN conversations c ON c.id = m.conversation_id AND c.student_id = $1 \
+                  WHERE m.student_id = $1 AND m.role = 'user' AND c.mode = 'ask') \
+                     AS questions_asked, \
+                 (SELECT COUNT(*)::bigint FROM practice_sets \
+                  WHERE student_id = $1 AND status = 'submitted' \
+                    AND total_questions > 0 AND score_correct = total_questions) \
+                     AS perfect_sets, \
+                 (SELECT COUNT(*)::bigint FROM star_ledger \
+                  WHERE student_id = $1 AND reason = 'sweep') AS daily_sweeps, \
+                 (SELECT COUNT(*)::bigint FROM star_ledger \
+                  WHERE student_id = $1 AND reason = 'comeback') AS comebacks",
+        )
+        .bind(student_id)
+        .fetch_one(tx.as_mut())
+        .await
+        .map_err(internal)?;
+
+        let rewards = load_rewards_tx(tx.as_mut(), student_id).await?;
 
         // The conversation is joined for its title only, and only when it is the same student's.
         let chapters = sqlx::query_as::<Postgres, ChapterRow>(
@@ -340,6 +394,15 @@ impl ProgressStore for Db {
         Ok(ProgressData {
             stars_total: count("stars_total", totals.stars_total)?,
             stars_this_week: count("stars_week", totals.stars_week)?,
+            spent_stars: rewards.spent_stars,
+            equipped_accessory: rewards.equipped_accessory,
+            owned_items: rewards.owned_items,
+            streak_shields: rewards.streak_shields,
+            shielded_days: rewards.shielded_days,
+            questions_asked_total: count("questions_asked", badge_counts.questions_asked)?,
+            perfect_sets_total: count("perfect_sets", badge_counts.perfect_sets)?,
+            daily_sweeps_total: count("daily_sweeps", badge_counts.daily_sweeps)?,
+            comebacks_total: count("comebacks", badge_counts.comebacks)?,
             answers_total: tally(totals.correct_total, totals.answers_total)?,
             answers_this_week: tally(totals.correct_week, totals.answers_week)?,
             active_days: active,

@@ -11,6 +11,7 @@ use belajar_ports::home::HomeStore;
 use belajar_ports::lessons::LessonStore;
 use belajar_ports::practice::PracticeStore;
 use belajar_ports::progress::ProgressStore;
+use belajar_ports::rewards::RewardStore;
 use belajar_ports::upstream::Upstream;
 use belajar_store_pg::Db;
 
@@ -38,6 +39,7 @@ pub struct AppState {
     /// `None` when Google sign-in is not configured: the web app hides the button.
     pub google: Option<Arc<GoogleClient>>,
     pub progress: Arc<dyn ProgressStore>,
+    pub rewards: Arc<dyn RewardStore>,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
     pub config: Config,
@@ -69,6 +71,7 @@ impl AppState {
             google_sign_in: db.clone(),
             google,
             progress: db.clone(),
+            rewards: db,
             upstream: deps.upstream,
             clock: deps.clock.clone(),
             config,

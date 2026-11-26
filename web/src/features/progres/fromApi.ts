@@ -1,14 +1,17 @@
 import type { components } from "../../contracts/api.gen";
+import { asMascotAccessory } from "../../ui";
 import { LESSON_STEPS } from "../belajar";
 import { latihanHref } from "../latihan";
 import type {
   ActivityRange,
   ActivityView,
+  BadgeView,
   ChapterRow,
   DayBar,
   Period,
   ProgresView,
   SessionRow,
+  ShopItemView,
   StatTile,
   SubjectBlock,
   TopicRow,
@@ -16,6 +19,7 @@ import type {
 } from "./types";
 
 export type ProgressDto = components["schemas"]["ProgressDto"];
+export type RewardsStateDto = components["schemas"]["RewardsStateDto"];
 type PeriodSummaryDto = components["schemas"]["PeriodSummaryDto"];
 type TopicProgressDto = components["schemas"]["TopicProgressDto"];
 type ChapterProgressDto = components["schemas"]["ChapterProgressDto"];
@@ -40,6 +44,7 @@ const MONTHS = [
   "Desember",
 ] as const;
 const WEEKDAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
+const SHORT_WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"] as const;
 const DAY_MS = 86_400_000;
 const JAKARTA_OFFSET_MS = 7 * 3_600_000;
 
@@ -102,6 +107,7 @@ export const trendLabel = (trend: Trend): string => TREND_LABEL[trend];
 const percentText = (p: number | null): string => (p === null ? "belum ada" : `${p}%`);
 
 const topicEncouragement = (t: TopicProgressDto): string => {
+  if (t.needsRefresh) return "Sudah lama nggak dilatih — yuk segarkan ingatanmu!";
   if (t.level === "mastered") return "Kamu sudah menguasai topik ini. Keren!";
   if (t.trend === "up") return "Makin baik dari minggu lalu. Lanjutkan!";
   if (t.level === "almost") return "Sedikit lagi dikuasai!";
@@ -119,6 +125,7 @@ export const topicRow = (t: TopicProgressDto): TopicRow => ({
   trendLabel: trendLabel(t.trend),
   trendDetail: `Minggu ini ${percentText(t.thisWeekPercent)}, minggu lalu ${percentText(t.lastWeekPercent)}`,
   encouragement: topicEncouragement(t),
+  needsRefresh: t.needsRefresh,
   practiceHref: latihanHref(t.subjectId, t.topic, { start: true }),
 });
 
@@ -181,8 +188,6 @@ const statTiles = (
     hint: period === "week" ? "hari minggu ini" : "hari kamu belajar",
   },
 ];
-
-const SHORT_WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"] as const;
 
 export const activityView = (w: ActivityWindowDto, range: ActivityRange): ActivityView => {
   const bars: DayBar[] = w.days.map((d) => {
@@ -248,32 +253,86 @@ const sessionRow = (
   };
 };
 
+/** Applies an updated RewardsStateDto (after redeem or equip) onto an existing ProgressDto. */
+export const applyRewardsState = (dto: ProgressDto, rewards: RewardsStateDto): ProgressDto => ({
+  ...dto,
+  shields: rewards.shields,
+  maxShields: rewards.maxShields,
+  equippedAccessory: rewards.equippedAccessory,
+  level: {
+    ...dto.level,
+    lifetimeStars: rewards.lifetimeStars,
+    walletStars: rewards.walletStars,
+  },
+  shopItems: rewards.shopItems,
+});
+
 /** Everything the Progres page shows, from GET /v1/progress. */
 export const progresView = (
   dto: ProgressDto,
   titleOf: ChapterTitleOf = () => undefined,
 ): ProgresView => {
-  const subjects: SubjectBlock[] = dto.subjects.map((s) => ({
-    subjectId: s.subjectId,
-    name: s.name,
-    level: s.level,
-    percent: Math.max(0, Math.min(100, s.masteryPercent)),
-    attempts: s.attempts,
-    lessonsLabel:
-      s.lessonsStarted === 0
-        ? "Belum ada bab yang dimulai"
-        : `${s.lessonsCompleted} bab selesai dari ${s.lessonsStarted} yang dimulai`,
-    topics: s.topics.map(topicRow),
-    chapters: s.chapters.map((c) => chapterRow(c, titleOf)),
-  }));
+  const subjects: SubjectBlock[] = dto.subjects.map((s) => {
+    const topics = s.topics.map(topicRow);
+    return {
+      subjectId: s.subjectId,
+      name: s.name,
+      level: s.level,
+      percent: Math.max(0, Math.min(100, s.masteryPercent)),
+      attempts: s.attempts,
+      masteredCount: topics.filter((t) => t.level === "mastered").length,
+      lessonsLabel:
+        s.lessonsStarted === 0
+          ? "Belum ada bab yang dimulai"
+          : `${s.lessonsCompleted} bab selesai dari ${s.lessonsStarted} yang dimulai`,
+      topics,
+      chapters: s.chapters.map((c) => chapterRow(c, titleOf)),
+    };
+  });
   const chapters = new Map(subjects.flatMap((s) => s.chapters).map((c) => [c.lessonId, c]));
   const today = dto.activity.last7Days.endsOn;
+  const badges: readonly BadgeView[] = dto.badges.map((b) => ({
+    ...b,
+    percent: b.target > 0 ? Math.min(100, Math.round((b.current / b.target) * 100)) : 0,
+  }));
+  const shopItems: readonly ShopItemView[] = dto.shopItems.map((item) => ({ ...item }));
+
   return {
     isEmpty:
       dto.subjects.length === 0 &&
       dto.recentSessions.length === 0 &&
       dto.allTime.questionsAnswered === 0,
     weekLabel: weekLabel(dto.weekStartsOn, dto.weekEndsOn),
+    streakDays: dto.streakDays,
+    shields: dto.shields,
+    maxShields: dto.maxShields,
+    equippedAccessory: asMascotAccessory(dto.equippedAccessory),
+    level: {
+      level: dto.level.level,
+      title: dto.level.title,
+      lifetimeStars: dto.level.lifetimeStars,
+      walletStars: dto.level.walletStars,
+      nextLevel: dto.level.nextLevel,
+      nextTitle: dto.level.nextTitle,
+      nextThreshold: dto.level.nextThreshold,
+      starsToNext: dto.level.starsToNext,
+      progressPercent: Math.max(0, Math.min(100, dto.level.progressPercent)),
+    },
+    weeklyGoal: {
+      targetDays: dto.weeklyGoal.targetDays,
+      daysActive: dto.weeklyGoal.daysActive,
+      bonusStars: dto.weeklyGoal.bonusStars,
+      achieved: dto.weeklyGoal.achieved,
+      days: dto.weeklyGoal.days.map((d) => ({
+        on: d.on,
+        label: SHORT_WEEKDAYS[parts(d.on).weekday] ?? "",
+        isActive: d.isActive,
+        isShielded: d.isShielded,
+        isToday: d.isToday,
+      })),
+    },
+    badges,
+    shopItems,
     cheer: {
       week: cheerFor(dto.thisWeek.accuracyPercent),
       all: cheerFor(dto.allTime.accuracyPercent),

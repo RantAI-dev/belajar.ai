@@ -1,5 +1,5 @@
 import type { components } from "../../contracts/api.gen";
-import type { Mission } from "../../ui";
+import { asMascotAccessory, type Mission } from "../../ui";
 import { heroMood } from "./mascotMood";
 import type { BerandaView, ContinueLesson, SubjectProgress } from "./types";
 
@@ -49,6 +49,14 @@ export const berandaView = (
   const missions = missionsFromDto(home);
   return {
     studentName: home.nickname,
+    level: home.level,
+    levelTitle: home.levelTitle,
+    stars: home.stars,
+    lifetimeStars: home.lifetimeStars,
+    streakDays: home.streakDays,
+    streakShields: home.streakShields,
+    dailySweepCompleted: home.dailySweepCompleted,
+    equippedAccessory: asMascotAccessory(home.equippedAccessory),
     mood: heroMood({
       missionsDone: missions.filter((m) => m.done).length,
       missionsTotal: missions.length,

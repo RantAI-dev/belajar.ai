@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   activityView,
+  applyRewardsState,
   cheerFor,
   jakartaDay,
   type ProgressDto,
@@ -48,6 +49,7 @@ const pemuaian = {
   thisWeekPercent: 80,
   lastWeekPercent: 40,
   lastPracticedAt: "2026-11-18T03:00:00.000Z",
+  needsRefresh: false,
 } as const;
 
 const summary = {
@@ -61,6 +63,66 @@ const summary = {
 
 const DTO: ProgressDto = {
   streakDays: 3,
+  shields: 1,
+  maxShields: 2,
+  equippedAccessory: "glasses",
+  level: {
+    level: 2,
+    title: "Penjelajah Cilik",
+    lifetimeStars: 60,
+    walletStars: 30,
+    currentFloor: 50,
+    nextLevel: 3,
+    nextTitle: "Pencari Ilmu",
+    nextThreshold: 120,
+    starsToNext: 60,
+    progressPercent: 14,
+  },
+  weeklyGoal: {
+    targetDays: 5,
+    daysActive: 3,
+    bonusStars: 20,
+    achieved: false,
+    days: [
+      { on: "2026-11-16", isActive: false, isShielded: false, isToday: false },
+      { on: "2026-11-17", isActive: true, isShielded: false, isToday: false },
+      { on: "2026-11-18", isActive: true, isShielded: false, isToday: false },
+      { on: "2026-11-19", isActive: true, isShielded: false, isToday: true },
+      { on: "2026-11-20", isActive: false, isShielded: false, isToday: false },
+      { on: "2026-11-21", isActive: false, isShielded: false, isToday: false },
+      { on: "2026-11-22", isActive: false, isShielded: false, isToday: false },
+    ],
+  },
+  badges: [
+    {
+      id: "curious",
+      title: "Rasa Ingin Tahu",
+      description: "Bertanya 5 kali dari buku pelajaranmu",
+      current: 2,
+      target: 5,
+      earned: false,
+    },
+  ],
+  shopItems: [
+    {
+      id: "default",
+      name: "Topi Wisuda",
+      description: "Gaya bawaan",
+      kind: "accessory",
+      cost: 0,
+      owned: true,
+      equipped: false,
+    },
+    {
+      id: "glasses",
+      name: "Kacamata Ilmuwan",
+      description: "Cocok buat pecinta IPA",
+      kind: "accessory",
+      cost: 30,
+      owned: true,
+      equipped: true,
+    },
+  ],
   weekStartsOn: "2026-11-16",
   weekEndsOn: "2026-11-22",
   thisWeek: summary,
@@ -224,5 +286,32 @@ describe("activityView", () => {
     const quiet = { ...week("2026-11-19"), days: [day("2026-11-19")] };
     expect(activityView(quiet, 30).max).toBe(1);
     expect(activityView(quiet, 30).bars[0]?.shortLabel).toBe("19");
+  });
+});
+
+describe("rewards and refresh helpers", () => {
+  test("applyRewardsState updates wallet, shields and equipped accessory without dropping level", () => {
+    const updated = applyRewardsState(DTO, {
+      lifetimeStars: 60,
+      walletStars: 10,
+      shields: 2,
+      maxShields: 2,
+      equippedAccessory: "default",
+      shopItems: DTO.shopItems,
+    });
+    expect(updated.level.lifetimeStars).toBe(60);
+    expect(updated.level.walletStars).toBe(10);
+    expect(updated.shields).toBe(2);
+    expect(updated.equippedAccessory).toBe("default");
+  });
+
+  test("stale mastered topics get a gentle refresh prompt and badges compute percentages", () => {
+    const stale = topicRow({ ...pemuaian, level: "mastered", needsRefresh: true });
+    expect(stale.needsRefresh).toBe(true);
+    expect(stale.encouragement).toContain("segarkan");
+    const view = progresView(DTO);
+    expect(view.equippedAccessory).toBe("glasses");
+    expect(view.badges[0]?.percent).toBe(40);
+    expect(view.weeklyGoal.days[0]?.label).toBe("Sen");
   });
 });

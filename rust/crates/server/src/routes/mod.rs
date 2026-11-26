@@ -9,6 +9,7 @@ pub(crate) mod openapi;
 pub(crate) mod practice;
 pub(crate) mod progress;
 pub(crate) mod progress_dto;
+pub(crate) mod rewards;
 pub(crate) mod root;
 pub(crate) mod subjects;
 pub(crate) mod tanya;
@@ -62,6 +63,7 @@ pub fn v1() -> Router<AppState> {
         .merge(auth::routes())
         .merge(google_auth::routes())
         .merge(practice::routes())
+        .merge(rewards::routes())
         .fallback(not_found)
 }
 

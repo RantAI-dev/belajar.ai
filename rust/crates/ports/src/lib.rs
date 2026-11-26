@@ -10,6 +10,7 @@ pub mod home;
 pub mod lessons;
 pub mod practice;
 pub mod progress;
+pub mod rewards;
 pub mod store;
 pub mod upstream;
 
@@ -30,5 +31,6 @@ pub use progress::{
     ChapterProgress, DayActivity, ProgressData, ProgressStore, ProgressWindows, RecentSession,
     SessionKind, Tally, TopicProgress,
 };
+pub use rewards::{RewardError, RewardStore, StudentRewards};
 pub use store::StoreError;
 pub use upstream::Upstream;

@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cx } from "../cx";
 import { AccentMarks } from "./accents";
+import { asMascotAccessory, type MascotAccessory, MascotAccessoryLayer } from "./accessories";
 import {
   type Arm,
   Blush,
@@ -40,6 +41,8 @@ export type MascotProps = {
   readonly interactive?: boolean;
   /** With `interactive`: the mascot becomes a button (Enter and Space too) that calls this. */
   readonly onActivate?: () => void;
+  /** Optional unlocked accessory worn by the mascot (crown replaces the mortarboard). */
+  readonly accessory?: MascotAccessory | string;
   /** Announces the mascot as an image (or names the button). Without it the mascot is decorative. */
   readonly title?: string;
   readonly className?: string;
@@ -85,10 +88,12 @@ export function Mascot({
   animate = false,
   interactive = false,
   onActivate,
+  accessory,
   title,
   className,
 }: MascotProps) {
   const name = expression ?? FROM_MOOD[mood];
+  const equipped = asMascotAccessory(accessory);
   const face = FACES[name];
   const id = useId();
   const ref = useRef<SVGSVGElement>(null);
@@ -199,25 +204,28 @@ export function Mascot({
           </g>
           <Hand arm={face.arms[0]} left />
           <Hand arm={face.arms[1]} left={false} />
-          <g transform={`rotate(${face.tilt} 100 62)`}>
-            <path d="M68 62H132L130 78Q100 86 70 78Z" style={fill("mascot-cap-band")} />
-            <path d="M46 50L100 64L154 50V55L100 69L46 55Z" style={fill("mascot-cap-band")} />
-            <path d="M100 36L154 50L100 64L46 50Z" style={fill("mascot-cap")} />
-            <circle cx="100" cy="50" r="3.5" style={fill("mascot-cap-band")} />
-            <path
-              d="M100 50Q128 50 148 54"
-              style={{ stroke: "var(--color-mascot-cap-band)", fill: "none" }}
-              strokeWidth="2.5"
-            />
-            <g className={cx(animate && "mascot-sway")}>
+          {equipped !== "crown" && (
+            <g transform={`rotate(${face.tilt} 100 62)`}>
+              <path d="M68 62H132L130 78Q100 86 70 78Z" style={fill("mascot-cap-band")} />
+              <path d="M46 50L100 64L154 50V55L100 69L46 55Z" style={fill("mascot-cap-band")} />
+              <path d="M100 36L154 50L100 64L46 50Z" style={fill("mascot-cap")} />
+              <circle cx="100" cy="50" r="3.5" style={fill("mascot-cap-band")} />
               <path
-                d="M148 54V74"
-                style={{ stroke: "var(--color-mascot-cap-band)" }}
+                d="M100 50Q128 50 148 54"
+                style={{ stroke: "var(--color-mascot-cap-band)", fill: "none" }}
                 strokeWidth="2.5"
               />
-              <rect x="143" y="72" width="10" height="15" rx="4" style={fill("mascot-cap")} />
+              <g className={cx(animate && "mascot-sway")}>
+                <path
+                  d="M148 54V74"
+                  style={{ stroke: "var(--color-mascot-cap-band)" }}
+                  strokeWidth="2.5"
+                />
+                <rect x="143" y="72" width="10" height="15" rx="4" style={fill("mascot-cap")} />
+              </g>
             </g>
-          </g>
+          )}
+          <MascotAccessoryLayer accessory={equipped} />
         </g>
       </g>
     </svg>
