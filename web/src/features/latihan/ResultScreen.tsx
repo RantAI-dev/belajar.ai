@@ -1,7 +1,10 @@
 import { useState } from "react";
 import {
+  ArrowRightIcon,
   BangIcon,
+  BookIcon,
   ButtonLink,
+  Card,
   CheckIcon,
   ChoiceButton,
   choiceState,
@@ -22,6 +25,20 @@ export type ResultScreenProps = {
   readonly againHref: string;
   readonly studyHref: string;
 };
+
+export type ReviewFilter = "all" | "wrong" | "right";
+
+export const filterReviewItems = (
+  items: readonly Review[],
+  filter: ReviewFilter,
+): readonly { readonly item: Review; readonly no: number }[] =>
+  items
+    .map((item, idx) => ({ item, no: idx + 1 }))
+    .filter(({ item }) => {
+      if (filter === "wrong") return !item.isCorrect;
+      if (filter === "right") return item.isCorrect;
+      return true;
+    });
 
 function ReviewItem({
   item,
@@ -84,7 +101,7 @@ function ReviewItem({
               />
             ))}
           </div>
-          <div className="flex flex-col gap-1.5 rounded-[16px] bg-page px-4 py-3.5">
+          <div className="flex flex-col gap-2 rounded-[16px] bg-page px-4 py-3.5">
             <span
               className={cx(
                 "text-[17px] font-extrabold",
@@ -102,9 +119,11 @@ function ReviewItem({
                   href={item.source.href}
                   target="_blank"
                   rel="noopener"
-                  className="inline-flex min-h-12 items-center self-start text-[15px] font-extrabold underline-offset-4 hover:underline"
+                  className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border-2 border-cite-line bg-cite-soft px-3.5 text-[14px] font-extrabold text-cite-strong hover:brightness-95"
                 >
-                  {item.source.label}
+                  <BookIcon size={16} />
+                  <span>{item.source.label}</span>
+                  <ArrowRightIcon size={15} />
                   <span className="sr-only"> (di tab baru)</span>
                 </a>
               ) : (
@@ -119,11 +138,17 @@ function ReviewItem({
 
 export function ResultScreen({ result, againHref, studyHref }: ResultScreenProps) {
   const { correct, total } = result;
+  const wrong = Math.max(0, total - correct);
+  const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
   const mood = resultMood(correct, total);
+  const celebrated = mood.expression === "celebration";
+
   const firstWrong = result.items.find((i) => !i.isCorrect)?.question.id;
   const [open, setOpen] = useState<ReadonlySet<string>>(
     new Set(firstWrong === undefined ? [] : [firstWrong]),
   );
+  const [filter, setFilter] = useState<ReviewFilter>("all");
+
   const toggle = (id: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -131,16 +156,26 @@ export function ResultScreen({ result, againHref, studyHref }: ResultScreenProps
       else next.add(id);
       return next;
     });
+
+  const wrongItems = result.items.filter((i) => !i.isCorrect).length;
+  const rightItems = result.items.length - wrongItems;
+  const showFilters = wrongItems > 0 && rightItems > 0;
+  const visibleItems = filterReviewItems(result.items, showFilters ? filter : "all");
+
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-[22px]">
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-5">
+      {/* Mood-adaptive result hero: green celebrate for >=2 stars, warm blue encourage below */}
       <section
         aria-labelledby="hasil-title"
-        className="on-dark flex flex-wrap items-center gap-6 rounded-panel bg-celebrate p-5 text-on-fill sm:p-7"
+        className={cx(
+          "on-dark flex flex-wrap items-center gap-6 rounded-panel p-5 text-on-fill sm:p-7",
+          celebrated ? "bg-celebrate" : "bg-hero",
+        )}
       >
         <Mascot
           expression={mood.expression}
-          size={120}
-          backdrop="var(--color-celebrate-glow)"
+          size={116}
+          backdrop={celebrated ? "var(--color-celebrate-glow)" : "var(--color-hero-glow)"}
           inverse
           animate
           className="max-sm:size-24"
@@ -148,7 +183,7 @@ export function ResultScreen({ result, againHref, studyHref }: ResultScreenProps
         <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-2.5">
           <h1
             id="hasil-title"
-            className="m-0 font-display text-[32px] font-semibold leading-tight sm:text-[40px]"
+            className="m-0 font-display text-[32px] font-semibold leading-tight sm:text-[38px]"
           >
             {resultHeadline(correct, total)}
           </h1>
@@ -157,10 +192,15 @@ export function ResultScreen({ result, againHref, studyHref }: ResultScreenProps
           )}
           <StarRating
             value={starsForScore(correct, total)}
-            size={40}
-            emptyColor="var(--color-celebrate-star-empty)"
+            size={38}
+            emptyColor={celebrated ? "var(--color-celebrate-star-empty)" : "var(--color-hero-glow)"}
           />
-          <span className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-[12px] bg-surface px-3.5 text-[16px] font-extrabold text-success-ink">
+          <span
+            className={cx(
+              "inline-flex min-h-9 items-center gap-1.5 self-start rounded-[12px] bg-surface px-3.5 text-[16px] font-extrabold",
+              celebrated ? "text-success-ink" : "text-primary-ink",
+            )}
+          >
             {result.starsEarned > 0
               ? `+${result.starsEarned} bintang untukmu`
               : "Ayo coba lagi untuk dapat bintang"}
@@ -168,24 +208,79 @@ export function ResultScreen({ result, againHref, studyHref }: ResultScreenProps
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-3">
-        <ButtonLink href={againHref} size="lg" className="flex-1 basis-[220px]">
-          {correct < total ? "Latihan lagi topik ini" : "Latihan soal baru"}
-        </ButtonLink>
-        <ButtonLink href={studyHref} variant="secondary" size="lg" className="flex-1 basis-[220px]">
-          Pelajari lagi bab ini
-        </ButtonLink>
+      {/* Score breakdown & quick actions */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card className="flex flex-col gap-1 p-4 sm:p-5">
+          <span className="text-[13px] font-extrabold text-ink-faint">Ketepatan</span>
+          <span className="font-display text-[28px] font-semibold leading-tight text-ink">
+            {accuracy}%
+          </span>
+          <span className="text-[14px] font-bold text-ink-muted">
+            {correct} benar · {wrong} belum tepat
+          </span>
+        </Card>
+        <Card className="flex flex-col gap-1 p-4 sm:p-5">
+          <span className="text-[13px] font-extrabold text-ink-faint">Bintang didapat</span>
+          <span className="font-display text-[28px] font-semibold leading-tight text-ink">
+            {result.starsEarned > 0 ? `+${result.starsEarned}` : "0"}
+          </span>
+          <span className="text-[14px] font-bold text-ink-muted">
+            {celebrated ? "Pertahankan semangatmu!" : "Baca pembahasan lalu coba lagi"}
+          </span>
+        </Card>
+        <Card className="flex flex-col justify-center gap-2 p-4 sm:p-5">
+          <ButtonLink href={againHref} block>
+            {correct < total ? "Latihan lagi topik ini" : "Latihan soal baru"}
+          </ButtonLink>
+          <ButtonLink href={studyHref} variant="secondary" block>
+            Pelajari lagi bab ini
+          </ButtonLink>
+        </Card>
       </div>
 
+      {/* Filterable review section */}
       <section aria-labelledby="review-title" className="flex flex-col gap-3">
-        <h2 id="review-title" className="m-0 font-display text-[24px] font-semibold">
-          Yuk, lihat pembahasannya
-        </h2>
-        {result.items.map((item, i) => (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <h2 id="review-title" className="m-0 font-display text-[24px] font-semibold">
+            Yuk, lihat pembahasannya
+          </h2>
+          {showFilters && (
+            <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
+              <legend className="sr-only">Saring pembahasan</legend>
+              {(
+                [
+                  { id: "all", label: `Semua (${result.items.length})` },
+                  { id: "wrong", label: `Belum tepat (${wrongItems})` },
+                  { id: "right", label: `Benar (${rightItems})` },
+                ] as const
+              ).map((tab) => {
+                const active = filter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(tab.id)}
+                    className={cx(
+                      "pressable inline-flex min-h-10 cursor-pointer items-center rounded-full border-2 px-3.5 text-[14px] font-extrabold",
+                      active
+                        ? "border-primary bg-primary-soft text-primary-ink"
+                        : "border-line-strong bg-surface text-ink-muted hover:border-line-sky",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </fieldset>
+          )}
+        </div>
+
+        {visibleItems.map(({ item, no }) => (
           <ReviewItem
             key={item.question.id}
             item={item}
-            no={i + 1}
+            no={no}
             open={open.has(item.question.id)}
             onToggle={() => toggle(item.question.id)}
           />

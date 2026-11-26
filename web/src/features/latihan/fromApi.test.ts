@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   chapterChoices,
+  chapterItems,
   masteryRows,
   type PracticeSetDto,
   parseProgress,
@@ -158,6 +159,42 @@ describe("setup", () => {
     ).toEqual([
       { id: "bab-1", label: "Bab 1: Metode" },
       { id: "bab-4", label: "Bab 4: Suhu" },
+    ]);
+  });
+
+  test("chapterItems pairs chapters with matching mastery rows in chapter order", () => {
+    expect(
+      chapterItems(
+        [
+          {
+            id: "bab-3",
+            number: 3,
+            title: "Suhu, Kalor, dan Pemuaian",
+            stars: 0,
+            step: null,
+            isCompleted: false,
+            lessonId: null,
+          },
+          {
+            id: "bab-1",
+            number: 1,
+            title: "Metode Ilmiah",
+            stars: 0,
+            step: null,
+            isCompleted: false,
+            lessonId: null,
+          },
+        ],
+        [{ topic: "suhu, kalor, dan pemuaian", percent: 60, level: "almost" }],
+      ),
+    ).toEqual([
+      { id: "bab-1", number: 1, title: "Metode Ilmiah", mastery: null },
+      {
+        id: "bab-3",
+        number: 3,
+        title: "Suhu, Kalor, dan Pemuaian",
+        mastery: { topic: "suhu, kalor, dan pemuaian", percent: 60, level: "almost" },
+      },
     ]);
   });
 

@@ -7,11 +7,12 @@ export type QuizState = { readonly index: number; readonly answers: Answers };
 export type QuizAction =
   | { readonly type: "choose"; readonly optionId: string }
   | { readonly type: "prev" }
-  | { readonly type: "next" };
+  | { readonly type: "next" }
+  | { readonly type: "jump"; readonly index: number };
 
 export const startQuiz = (): QuizState => ({ index: 0, answers: {} });
 
-/** "Next" waits for a choice; the last question has no next. */
+/** "Next" waits for a choice; the last question has no next. "Jump" goes to any valid question. */
 export const quizReducer =
   (set: QuizSet) =>
   (s: QuizState, a: QuizAction): QuizState => {
@@ -26,6 +27,11 @@ export const quizReducer =
       case "next":
         if (chosen.length === 0) return s;
         return { ...s, index: Math.min(set.questions.length - 1, s.index + 1) };
+      case "jump":
+        return {
+          ...s,
+          index: Math.max(0, Math.min(set.questions.length - 1, Math.trunc(a.index))),
+        };
     }
   };
 

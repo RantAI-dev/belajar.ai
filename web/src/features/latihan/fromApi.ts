@@ -2,6 +2,7 @@ import type { components } from "../../contracts/api.gen";
 import type { ChapterDto } from "../belajar";
 import type {
   Answers,
+  ChapterItem,
   Choice,
   Generation,
   MasteryRow,
@@ -88,6 +89,26 @@ export const chapterChoices = (chapters: readonly ChapterDto[]): readonly Choice
   [...chapters]
     .sort((a, b) => a.number - b.number)
     .map((c) => ({ id: c.id, label: `Bab ${c.number}: ${c.title}` }));
+
+/** Chapters paired with the student's mastery on matching topic names, in chapter order. */
+export const chapterItems = (
+  chapters: readonly ChapterDto[],
+  mastery: readonly MasteryRow[],
+): readonly ChapterItem[] => {
+  const byTitle = new Map<string, MasteryRow>();
+  for (const row of mastery) {
+    const key = row.topic.trim().toLowerCase();
+    if (!byTitle.has(key)) byTitle.set(key, row);
+  }
+  return [...chapters]
+    .sort((a, b) => a.number - b.number)
+    .map((c) => ({
+      id: c.id,
+      number: c.number,
+      title: c.title,
+      mastery: byTitle.get(c.title.trim().toLowerCase()) ?? null,
+    }));
+};
 
 /** This subject's topics, best mastered first. */
 export const masteryRows = (

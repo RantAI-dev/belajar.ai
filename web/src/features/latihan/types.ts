@@ -46,6 +46,13 @@ export type QuizResult = {
 
 export type Choice = { readonly id: string; readonly label: string };
 
+export type ChapterItem = {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+  readonly mastery: MasteryRow | null;
+};
+
 export type GenerationStage = "retrieval" | "generating" | "checking" | "labelling" | "ready";
 
 export type Generation = {
@@ -63,6 +70,7 @@ export type MasteryRow = {
 export type SetupView = {
   readonly subjects: readonly Choice[];
   readonly chapters: readonly Choice[];
+  readonly chapterItems?: readonly ChapterItem[];
   readonly subjectId: string;
   readonly chapterId: string;
   readonly topic: string;
@@ -74,6 +82,7 @@ export type SetupView = {
   /** Why the last generation failed, in the student's words. */
   readonly error: string | null;
   readonly funFact: { readonly text: string; readonly source?: string };
+  readonly funFacts?: readonly string[];
   /** The student's mastery of earlier topics in this subject, best first. */
   readonly mastery: readonly MasteryRow[];
 };
