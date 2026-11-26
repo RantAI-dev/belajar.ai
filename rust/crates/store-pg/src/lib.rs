@@ -9,6 +9,7 @@ mod home;
 mod lessons;
 mod practice;
 mod progress;
+mod rewards;
 
 use sqlx::postgres::PgPool;
 

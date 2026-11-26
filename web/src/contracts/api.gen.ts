@@ -462,6 +462,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/rewards/equip": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** `PATCH /v1/rewards/equip`: equip an owned mascot accessory. */
+    patch: operations["equip_accessory"];
+    trace?: never;
+  };
+  "/v1/rewards/redeem": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** `POST /v1/rewards/redeem`: exchange spendable stars for a mascot accessory or streak shield. */
+    post: operations["redeem_reward"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/subjects": {
     parameters: {
       query?: never;
@@ -542,6 +576,17 @@ export interface components {
       questionsAsked: number;
       /** Format: date */
       startsOn: string;
+    };
+    /** @description One growth-mindset badge and the student's progress toward it. */
+    BadgeDto: {
+      /** Format: int32 */
+      current: number;
+      description: string;
+      earned: boolean;
+      id: string;
+      /** Format: int32 */
+      target: number;
+      title: string;
     };
     /** @description One chapter of a subject, with the student's own progress in it. */
     ChapterDto: {
@@ -665,6 +710,9 @@ export interface components {
     DeltaData: {
       text: string;
     };
+    EquipAccessoryRequest: {
+      accessory: string;
+    };
     ErrorBody: {
       error: components["schemas"]["ErrorDetail"];
     };
@@ -673,6 +721,27 @@ export interface components {
       errors?: components["schemas"]["FieldError"][];
       message: string;
       requestId: string;
+    };
+    /** @description Explorer level progression driven by lifetime earned stars. */
+    ExplorerLevelDto: {
+      /** Format: int32 */
+      currentFloor: number;
+      /** Format: int32 */
+      level: number;
+      /** Format: int32 */
+      lifetimeStars: number;
+      /** Format: int32 */
+      nextLevel: number | null;
+      /** Format: int32 */
+      nextThreshold: number | null;
+      nextTitle: string | null;
+      /** Format: int32 */
+      progressPercent: number;
+      /** Format: int32 */
+      starsToNext: number;
+      title: string;
+      /** Format: int32 */
+      walletStars: number;
     };
     /**
      * @description One bad field, named by a JSON Pointer. The `code` vocabulary is the one the plan fixes:
@@ -706,14 +775,23 @@ export interface components {
     /** @description The home screen, everything in one response. */
     HomeDto: {
       continueLearning: components["schemas"]["ContinueItemDto"][];
+      dailySweepCompleted: boolean;
+      equippedAccessory: string;
       /** Format: int32 */
       grade: number;
+      /** Format: int32 */
+      level: number;
+      levelTitle: string;
+      /** Format: int32 */
+      lifetimeStars: number;
       missions: components["schemas"]["MissionDto"][];
       nickname: string;
       /** Format: int32 */
       stars: number;
       /** Format: int32 */
       streakDays: number;
+      /** Format: int32 */
+      streakShields: number;
     };
     /** @description One guided lesson, as every lesson response shows it. */
     LessonDto: {
@@ -892,11 +970,19 @@ export interface components {
     ProgressDto: {
       activity: components["schemas"]["ActivityDto"];
       allTime: components["schemas"]["PeriodSummaryDto"];
+      badges: components["schemas"]["BadgeDto"][];
       /** @description Unfinished chapters, most recent first (at most 3). */
       continueLessons: components["schemas"]["ChapterProgressDto"][];
+      equippedAccessory: string;
+      level: components["schemas"]["ExplorerLevelDto"];
+      /** Format: int32 */
+      maxShields: number;
       /** @description The weakest topics not yet mastered, weakest first (at most 3). */
       practiceAgain: components["schemas"]["TopicProgressDto"][];
       recentSessions: components["schemas"]["RecentSessionDto"][];
+      /** Format: int32 */
+      shields: number;
+      shopItems: components["schemas"]["RewardItemDto"][];
       /** Format: int32 */
       streakDays: number;
       /** @description In the app's subject order. */
@@ -909,6 +995,7 @@ export interface components {
        * @description The Jakarta week: Monday to Sunday.
        */
       weekStartsOn: string;
+      weeklyGoal: components["schemas"]["WeeklyGoalDto"];
     };
     /** @description One `progress` event of the generation stream. */
     ProgressEventDto: {
@@ -971,6 +1058,9 @@ export interface components {
        */
       totalCount: number | null;
     };
+    RedeemRewardRequest: {
+      itemId: string;
+    };
     RegisterRequest: {
       /** Format: int32 */
       grade: number;
@@ -989,6 +1079,32 @@ export interface components {
       questionId: string;
       selected: string[];
       source?: null | components["schemas"]["SourceDto"];
+    };
+    /** @description One item in the mascot wardrobe & streak shield catalog, with the student's ownership state. */
+    RewardItemDto: {
+      /** Format: int32 */
+      cost: number;
+      description: string;
+      equipped: boolean;
+      id: string;
+      kind: components["schemas"]["RewardItemKindDto"];
+      name: string;
+      owned: boolean;
+    };
+    /** @enum {string} */
+    RewardItemKindDto: "accessory" | "shield";
+    /** @description Current reward wallet, equipped accessory and shop catalog for the signed-in student. */
+    RewardsStateDto: {
+      equippedAccessory: string;
+      /** Format: int32 */
+      lifetimeStars: number;
+      /** Format: int32 */
+      maxShields: number;
+      /** Format: int32 */
+      shields: number;
+      shopItems: components["schemas"]["RewardItemDto"][];
+      /** Format: int32 */
+      walletStars: number;
     };
     SendMessageRequest: {
       /** @description 1–2000 characters, after trimming. */
@@ -1116,6 +1232,8 @@ export interface components {
       level: components["schemas"]["MasteryLevelDto"];
       /** Format: int32 */
       masteryPercent: number;
+      /** @description True when a mastered topic has not been practised recently and could use a quick refresh. */
+      needsRefresh: boolean;
       subjectId: string;
       /**
        * Format: int32
@@ -1131,6 +1249,25 @@ export interface components {
      * @enum {string}
      */
     TrendDto: "up" | "down" | "same" | "no_data";
+    /** @description One day in the Monday–Sunday weekly rhythm strip. */
+    WeeklyDayDto: {
+      isActive: boolean;
+      isShielded: boolean;
+      isToday: boolean;
+      /** Format: date */
+      on: string;
+    };
+    /** @description Weekly active-day rhythm target (5 of 7 days in Jakarta time). */
+    WeeklyGoalDto: {
+      achieved: boolean;
+      /** Format: int32 */
+      bonusStars: number;
+      days: components["schemas"]["WeeklyDayDto"][];
+      /** Format: int32 */
+      daysActive: number;
+      /** Format: int32 */
+      targetDays: number;
+    };
   };
   responses: never;
   parameters: never;
@@ -2504,6 +2641,100 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  equip_accessory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EquipAccessoryRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RewardsStateDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  redeem_reward: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RedeemRewardRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RewardsStateDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };

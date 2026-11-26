@@ -1718,6 +1718,124 @@
         }
       }
     },
+    "/v1/rewards/equip": {
+      "patch": {
+        "tags": ["rewards"],
+        "summary": "`PATCH /v1/rewards/equip`: equip an owned mascot accessory.",
+        "operationId": "equip_accessory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EquipAccessoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardsStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rewards/redeem": {
+      "post": {
+        "tags": ["rewards"],
+        "summary": "`POST /v1/rewards/redeem`: exchange spendable stars for a mascot accessory or streak shield.",
+        "operationId": "redeem_reward",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemRewardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardsStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/subjects": {
       "get": {
         "tags": ["subjects"],
@@ -1968,6 +2086,35 @@
           "startsOn": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "BadgeDto": {
+        "type": "object",
+        "description": "One growth-mindset badge and the student's progress toward it.",
+        "required": ["id", "title", "description", "current", "target", "earned"],
+        "properties": {
+          "current": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string"
+          },
+          "earned": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -2290,6 +2437,16 @@
           }
         }
       },
+      "EquipAccessoryRequest": {
+        "type": "object",
+        "required": ["accessory"],
+        "properties": {
+          "accessory": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ErrorBody": {
         "type": "object",
         "required": ["error"],
@@ -2317,6 +2474,70 @@
           },
           "requestId": {
             "type": "string"
+          }
+        }
+      },
+      "ExplorerLevelDto": {
+        "type": "object",
+        "description": "Explorer level progression driven by lifetime earned stars.",
+        "required": [
+          "level",
+          "title",
+          "lifetimeStars",
+          "walletStars",
+          "currentFloor",
+          "nextLevel",
+          "nextTitle",
+          "nextThreshold",
+          "starsToNext",
+          "progressPercent"
+        ],
+        "properties": {
+          "currentFloor": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "lifetimeStars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "nextLevel": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "minimum": 0
+          },
+          "nextThreshold": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "minimum": 0
+          },
+          "nextTitle": {
+            "type": ["string", "null"]
+          },
+          "progressPercent": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "starsToNext": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "walletStars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -2383,7 +2604,20 @@
       "HomeDto": {
         "type": "object",
         "description": "The home screen, everything in one response.",
-        "required": ["nickname", "grade", "stars", "streakDays", "missions", "continueLearning"],
+        "required": [
+          "nickname",
+          "grade",
+          "stars",
+          "lifetimeStars",
+          "level",
+          "levelTitle",
+          "streakDays",
+          "streakShields",
+          "equippedAccessory",
+          "dailySweepCompleted",
+          "missions",
+          "continueLearning"
+        ],
         "properties": {
           "continueLearning": {
             "type": "array",
@@ -2391,7 +2625,26 @@
               "$ref": "#/components/schemas/ContinueItemDto"
             }
           },
+          "dailySweepCompleted": {
+            "type": "boolean"
+          },
+          "equippedAccessory": {
+            "type": "string"
+          },
           "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "levelTitle": {
+            "type": "string"
+          },
+          "lifetimeStars": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2411,6 +2664,11 @@
             "minimum": 0
           },
           "streakDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "streakShields": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2856,6 +3114,13 @@
         "description": "The whole Progres page in one response, for the signed-in student only.",
         "required": [
           "streakDays",
+          "shields",
+          "maxShields",
+          "equippedAccessory",
+          "level",
+          "weeklyGoal",
+          "badges",
+          "shopItems",
           "weekStartsOn",
           "weekEndsOn",
           "thisWeek",
@@ -2873,12 +3138,29 @@
           "allTime": {
             "$ref": "#/components/schemas/PeriodSummaryDto"
           },
+          "badges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BadgeDto"
+            }
+          },
           "continueLessons": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChapterProgressDto"
             },
             "description": "Unfinished chapters, most recent first (at most 3)."
+          },
+          "equippedAccessory": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ExplorerLevelDto"
+          },
+          "maxShields": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           },
           "practiceAgain": {
             "type": "array",
@@ -2891,6 +3173,17 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RecentSessionDto"
+            }
+          },
+          "shields": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "shopItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RewardItemDto"
             }
           },
           "streakDays": {
@@ -2916,6 +3209,9 @@
             "type": "string",
             "format": "date",
             "description": "The Jakarta week: Monday to Sunday."
+          },
+          "weeklyGoal": {
+            "$ref": "#/components/schemas/WeeklyGoalDto"
           }
         }
       },
@@ -3060,6 +3356,16 @@
           }
         }
       },
+      "RedeemRewardRequest": {
+        "type": "object",
+        "required": ["itemId"],
+        "properties": {
+          "itemId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "RegisterRequest": {
         "type": "object",
         "required": ["username", "password", "nickname", "grade"],
@@ -3126,6 +3432,83 @@
                 "$ref": "#/components/schemas/SourceDto"
               }
             ]
+          }
+        }
+      },
+      "RewardItemDto": {
+        "type": "object",
+        "description": "One item in the mascot wardrobe & streak shield catalog, with the student's ownership state.",
+        "required": ["id", "name", "description", "kind", "cost", "owned", "equipped"],
+        "properties": {
+          "cost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string"
+          },
+          "equipped": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RewardItemKindDto"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RewardItemKindDto": {
+        "type": "string",
+        "enum": ["accessory", "shield"]
+      },
+      "RewardsStateDto": {
+        "type": "object",
+        "description": "Current reward wallet, equipped accessory and shop catalog for the signed-in student.",
+        "required": [
+          "lifetimeStars",
+          "walletStars",
+          "shields",
+          "maxShields",
+          "equippedAccessory",
+          "shopItems"
+        ],
+        "properties": {
+          "equippedAccessory": {
+            "type": "string"
+          },
+          "lifetimeStars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "maxShields": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "shields": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "shopItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RewardItemDto"
+            }
+          },
+          "walletStars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -3408,7 +3791,8 @@
           "trend",
           "thisWeekPercent",
           "lastWeekPercent",
-          "lastPracticedAt"
+          "lastPracticedAt",
+          "needsRefresh"
         ],
         "properties": {
           "attempts": {
@@ -3440,6 +3824,10 @@
             "format": "int32",
             "minimum": 0
           },
+          "needsRefresh": {
+            "type": "boolean",
+            "description": "True when a mastered topic has not been practised recently and could use a quick refresh."
+          },
           "subjectId": {
             "type": "string"
           },
@@ -3461,6 +3849,57 @@
         "type": "string",
         "description": "This week's accuracy against last week's: `up`, `down`, `same`, or `no_data` when either week\nhas no answers.",
         "enum": ["up", "down", "same", "no_data"]
+      },
+      "WeeklyDayDto": {
+        "type": "object",
+        "description": "One day in the Monday–Sunday weekly rhythm strip.",
+        "required": ["on", "isActive", "isShielded", "isToday"],
+        "properties": {
+          "isActive": {
+            "type": "boolean"
+          },
+          "isShielded": {
+            "type": "boolean"
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "WeeklyGoalDto": {
+        "type": "object",
+        "description": "Weekly active-day rhythm target (5 of 7 days in Jakarta time).",
+        "required": ["targetDays", "daysActive", "bonusStars", "achieved", "days"],
+        "properties": {
+          "achieved": {
+            "type": "boolean"
+          },
+          "bonusStars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeeklyDayDto"
+            }
+          },
+          "daysActive": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "targetDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
       }
     }
   }

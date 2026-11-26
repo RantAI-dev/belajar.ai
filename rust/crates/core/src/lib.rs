@@ -9,6 +9,8 @@ pub mod mastery;
 
 pub mod period;
 
+pub mod rewards;
+
 pub mod stars;
 
 pub mod streak;

@@ -39,7 +39,12 @@ export {
   type MasteryLevel,
   MasteryMeter,
 } from "./MasteryBadge";
-export { type Mission, MissionCard } from "./MissionCard";
+export { type Mission, MissionCard, type SweepBonus } from "./MissionCard";
+export {
+  asMascotAccessory,
+  MASCOT_ACCESSORIES,
+  type MascotAccessory,
+} from "./mascot/accessories";
 export {
   type Arm as MascotArm,
   type Brow as MascotBrow,

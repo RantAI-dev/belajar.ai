@@ -28,8 +28,12 @@ use crate::routes::practice::practice_generate::{
 use crate::routes::practice::practice_submit::{SubmitAnswerDto, SubmitPracticeRequest};
 use crate::routes::practice::{practice_generate, practice_submit, practice_views};
 use crate::routes::progress_dto::{
-    ActivityDto, ActivityWindowDto, ChapterProgressDto, DayActivityDto, PeriodSummaryDto,
-    ProgressDto, RecentSessionDto, SessionKindDto, SubjectProgressDto, TopicProgressDto,
+    ActivityDto, ActivityWindowDto, BadgeDto, ChapterProgressDto, DayActivityDto, ExplorerLevelDto,
+    PeriodSummaryDto, ProgressDto, RecentSessionDto, SessionKindDto, SubjectProgressDto,
+    TopicProgressDto, WeeklyDayDto, WeeklyGoalDto,
+};
+use crate::routes::rewards::{
+    EquipAccessoryRequest, RedeemRewardRequest, RewardItemDto, RewardItemKindDto, RewardsStateDto,
 };
 use crate::routes::root::{Health as RootHealth, Ready};
 use crate::routes::subjects::{ChapterDto, ChaptersDto, SubjectDto, SubjectsDto};
@@ -39,8 +43,8 @@ use crate::routes::tanya::{
 };
 use crate::routes::tanya_messages::{DeltaData, SendMessageRequest};
 use crate::routes::{
-    auth, google_auth, google_signup, health, home, lessons, me, openapi, progress, root, subjects,
-    tanya, tanya_messages, tanya_pages,
+    auth, google_auth, google_signup, health, home, lessons, me, openapi, progress, rewards, root,
+    subjects, tanya, tanya_messages, tanya_pages,
 };
 use crate::wire::mastery::{MasteryLevelDto, TrendDto};
 
@@ -71,6 +75,8 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         lessons::complete_lesson,
         home::get_home,
         progress::get_progress,
+        rewards::redeem_reward,
+        rewards::equip_accessory,
         tanya::create_conversation,
         tanya::get_conversation,
         tanya::patch_conversation,
@@ -143,6 +149,15 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
             MasteryLevelDto,
             TrendDto,
             ProgressDto,
+            ExplorerLevelDto,
+            WeeklyGoalDto,
+            WeeklyDayDto,
+            BadgeDto,
+            RewardItemKindDto,
+            RewardItemDto,
+            RewardsStateDto,
+            RedeemRewardRequest,
+            EquipAccessoryRequest,
             PeriodSummaryDto,
             SubjectProgressDto,
             TopicProgressDto,

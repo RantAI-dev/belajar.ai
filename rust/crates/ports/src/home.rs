@@ -59,9 +59,14 @@ pub struct ContinueItem {
 /// Everything the home screen shows that is not the student's own profile.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HomeData {
-    /// The student's star total, including any mission reward this call just awarded.
+    /// Spendable star balance (lifetime stars earned minus redeemed costs).
     pub stars: u32,
+    /// Lifetime stars earned, driving explorer levels.
+    pub lifetime_stars: u32,
     pub streak_days: u32,
+    pub streak_shields: u8,
+    pub equipped_accessory: String,
+    pub daily_sweep_completed: bool,
     pub mission_counts: MissionCounts,
     pub continue_learning: Vec<ContinueItem>,
 }

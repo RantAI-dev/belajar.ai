@@ -3,6 +3,8 @@
 //! not at all.
 
 use async_trait::async_trait;
+use belajar_core::mastery::{MasteryLevel, mastery_level};
+use belajar_core::rewards::COMEBACK_BONUS_STARS;
 use chrono::{DateTime, Utc};
 use sqlx::Postgres;
 use sqlx::types::Json;
@@ -323,6 +325,35 @@ impl PracticeStore for Db {
             return Err(StoreError::Conflict);
         }
 
+        // Capture prior rolling level on this topic before inserting the new answers, so we can
+        // award the "Bonus Bangkit" (+10 stars) when a student improves an already-practised topic.
+        let prior_rolling: (i64, i64) = sqlx::query_as(
+            "SELECT COUNT(*)::bigint, COUNT(*) FILTER (WHERE is_correct)::bigint \
+             FROM ( \
+                 SELECT a.is_correct \
+                 FROM practice_answers a \
+                 JOIN practice_sets s \
+                     ON s.id = a.practice_set_id AND s.student_id = $1 \
+                 WHERE a.student_id = $1 AND s.subject_id = $2 AND s.topic = $3 \
+                   AND s.submitted_at IS NOT NULL \
+                 ORDER BY s.submitted_at DESC, a.created_at DESC, a.id DESC \
+                 LIMIT 10 \
+             ) recent",
+        )
+        .bind(record.student_id)
+        .bind(&record.subject_id)
+        .bind(&record.topic)
+        .fetch_one(tx.as_mut())
+        .await
+        .map_err(map_db_err)?;
+        let prior_level = if prior_rolling.0 > 0 {
+            let p_attempts = u32::try_from(prior_rolling.0).unwrap_or(u32::MAX);
+            let p_correct = u32::try_from(prior_rolling.1).unwrap_or(0);
+            Some(mastery_level(p_correct, p_attempts))
+        } else {
+            None
+        };
+
         for answer in &record.answers {
             sqlx::query(
                 "INSERT INTO practice_answers \
@@ -377,6 +408,55 @@ impl PracticeStore for Db {
             .execute(tx.as_mut())
             .await
             .map_err(map_db_err)?;
+        }
+
+        if let Some(prev) = prior_level
+            && prev >= MasteryLevel::Learning
+        {
+            let next_rolling: (i64, i64) = sqlx::query_as(
+                "SELECT COUNT(*)::bigint, COUNT(*) FILTER (WHERE is_correct)::bigint \
+                 FROM ( \
+                     SELECT a.is_correct \
+                     FROM practice_answers a \
+                     JOIN practice_sets s \
+                         ON s.id = a.practice_set_id AND s.student_id = $1 \
+                     WHERE a.student_id = $1 AND s.subject_id = $2 AND s.topic = $3 \
+                       AND s.submitted_at IS NOT NULL \
+                     ORDER BY s.submitted_at DESC, a.created_at DESC, a.id DESC \
+                     LIMIT 10 \
+                 ) recent",
+            )
+            .bind(record.student_id)
+            .bind(&record.subject_id)
+            .bind(&record.topic)
+            .fetch_one(tx.as_mut())
+            .await
+            .map_err(map_db_err)?;
+            let next_attempts = u32::try_from(next_rolling.0).unwrap_or(u32::MAX);
+            let next_correct = u32::try_from(next_rolling.1).unwrap_or(0);
+            let next_level = mastery_level(next_correct, next_attempts);
+            if next_level > prev {
+                let bonus = i32::try_from(COMEBACK_BONUS_STARS)
+                    .map_err(|_| internal("comeback bonus out of range"))?;
+                sqlx::query(
+                    "INSERT INTO star_ledger \
+                         (id, student_id, amount, reason, ref_id, created_at, updated_at) \
+                     VALUES ($1, $2, $3, 'comeback', $4, $5, $5) ON CONFLICT DO NOTHING",
+                )
+                .bind(Uuid::now_v7())
+                .bind(record.student_id)
+                .bind(bonus)
+                .bind(format!(
+                    "{}/{}/{}",
+                    record.subject_id,
+                    record.topic,
+                    next_level.as_str()
+                ))
+                .bind(record.submitted_at)
+                .execute(tx.as_mut())
+                .await
+                .map_err(map_db_err)?;
+            }
         }
 
         tx.commit()
