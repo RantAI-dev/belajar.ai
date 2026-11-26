@@ -7,7 +7,9 @@ import type { ChapterDto } from "../../features/belajar";
 import {
   canSubmit,
   chapterChoices,
+  chapterItems,
   funFactFor,
+  funFactsFor,
   type Generation,
   LATIHAN_SUBJECTS,
   LatihanSetupScreen,
@@ -77,22 +79,32 @@ export function LatihanSetupRoute() {
     return () => ctrl.abort();
   }, [subjectId]);
 
+  const genCtrl = useRef<AbortController | null>(null);
+
   const reset = () => {
     setGeneration(null);
     setError(null);
+  };
+
+  const cancelGenerate = () => {
+    genCtrl.current?.abort();
+    genCtrl.current = null;
+    reset();
   };
 
   const generate = async () => {
     if (generation !== null && generation.stage !== "ready") return;
     setError(null);
     setGeneration({ stage: "retrieval", ready: 0, total: count });
+    const ctrl = controller();
+    genCtrl.current = ctrl;
     // An object, so the stream callback's write is visible after the await.
     const got: { set: PracticeSetDto | null } = { set: null };
     const r = await postStream(
       "/v1/practice-sets",
       { subjectId, topic: topic.trim(), practiceType: practiceTypeOf(kind), totalQuestions: count },
       {
-        signal: controller().signal,
+        signal: ctrl.signal,
         onEvent: (e) => {
           if (e.event === "progress") {
             const g = parseProgress(e.data);
@@ -103,6 +115,7 @@ export function LatihanSetupRoute() {
         },
       },
     );
+    if (genCtrl.current === ctrl) genCtrl.current = null;
     const ready = got.set;
     if (!r.ok || ready === null) {
       if (r.ok && r.value === "aborted") return;
@@ -132,6 +145,7 @@ export function LatihanSetupRoute() {
       view={{
         subjects: LATIHAN_SUBJECTS,
         chapters: chapterChoices(chapters),
+        chapterItems: chapterItems(chapters, mastery),
         subjectId,
         chapterId,
         topic,
@@ -141,6 +155,7 @@ export function LatihanSetupRoute() {
         generation,
         error,
         funFact: { text: funFactFor(subjectId) },
+        funFacts: funFactsFor(subjectId),
         mastery,
       }}
       onSubjectChange={(id) => {
@@ -168,6 +183,7 @@ export function LatihanSetupRoute() {
         reset();
       }}
       onGenerate={() => void generate()}
+      onCancelGenerate={cancelGenerate}
     />
   );
 }
@@ -259,9 +275,11 @@ function Quiz({ dto }: { readonly dto: PracticeSetDto }) {
       index={state.index}
       total={set.questions.length}
       chosen={chosen}
+      answeredIndices={set.questions.map((q) => (state.answers[q.id] ?? []).length > 0)}
       onChoose={(optionId) => dispatch({ type: "choose", optionId })}
       onPrev={() => dispatch({ type: "prev" })}
       onNext={() => dispatch({ type: "next" })}
+      onJump={(index) => dispatch({ type: "jump", index })}
       onFinish={() => void finish()}
       canFinish={canSubmit(set, state)}
       submitting={submitting}

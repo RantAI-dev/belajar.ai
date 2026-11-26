@@ -61,6 +61,13 @@ describe("quizReducer", () => {
     expect(run({ type: "prev" }).index).toBe(0);
   });
 
+  test("jump moves to any valid question, clamps out-of-range indices, and keeps answers", () => {
+    const s = run({ type: "choose", optionId: "A" }, { type: "jump", index: 1 });
+    expect(s).toEqual({ index: 1, answers: { q1: ["A"] } });
+    expect(run({ type: "jump", index: 99 }).index).toBe(1);
+    expect(run({ type: "jump", index: -5 }).index).toBe(0);
+  });
+
   test("canSubmit once every question has a choice", () => {
     expect(canSubmit(SET, run({ type: "choose", optionId: "A" }))).toBe(false);
     expect(

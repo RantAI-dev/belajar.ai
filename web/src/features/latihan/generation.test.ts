@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { generationText, slotsOf } from "./generation";
+import { generationSteps, generationText, slotsOf } from "./generation";
 
 describe("generation progress", () => {
   test("each stage has its own headline; generating counts the questions", () => {
@@ -25,5 +25,17 @@ describe("generation progress", () => {
       { n: 5, done: false },
     ]);
     expect(slotsOf({ stage: "generating", ready: 2, total: 10 })).toEqual([]);
+  });
+
+  test("generationSteps tracks pipeline milestones from retrieval through ready", () => {
+    expect(generationSteps({ stage: "generating", ready: 3, total: 5 })).toEqual([
+      { id: "retrieval", label: "Cari di buku", state: "done" },
+      { id: "generating", label: "Buat soal (3/5)", state: "active" },
+      { id: "checking", label: "Cek jawaban", state: "pending" },
+      { id: "ready", label: "Siap", state: "pending" },
+    ]);
+    expect(
+      generationSteps({ stage: "ready", ready: 5, total: 5 }).every((s) => s.state === "done"),
+    ).toBe(true);
   });
 });
