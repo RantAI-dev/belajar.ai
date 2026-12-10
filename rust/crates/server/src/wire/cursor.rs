@@ -6,6 +6,9 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use belajar_ports::conversations::PageCursor;
 
+use crate::api_error::FieldError;
+use crate::wire::fields;
+
 /// The wire form of a keyset cursor.
 #[must_use]
 pub fn encode(cursor: PageCursor) -> String {
@@ -24,6 +27,22 @@ pub fn decode(text: &str) -> Option<PageCursor> {
         at: chrono::DateTime::from_timestamp_micros(micros)?,
         id: uuid::Uuid::parse_str(id).ok()?,
     })
+}
+
+/// The shared `limit` rule: absent is the default, a non-number or one below 1 is `invalid_request`,
+/// a larger number is lowered to the maximum.
+pub fn parse_limit(raw: Option<&str>, default: u32, max: u32) -> Result<u32, FieldError> {
+    let Some(raw) = raw else {
+        return Ok(default);
+    };
+    let value: i64 = raw
+        .trim()
+        .parse()
+        .map_err(|_| fields::invalid_format("limit", "a whole number"))?;
+    if value < 1 {
+        return Err(fields::out_of_count("limit", 1, None));
+    }
+    Ok(u32::try_from(value.min(i64::from(max))).unwrap_or(max))
 }
 
 #[cfg(test)]

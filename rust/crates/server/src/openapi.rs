@@ -5,6 +5,13 @@
 use utoipa::OpenApi;
 
 use crate::api_error::{ErrorBody, FieldError};
+use crate::routes::activation::{self, ActivateRequest};
+use crate::routes::admin::audit as audit_routes;
+use crate::routes::admin::dto::{
+    AdminUserDto, AdminUserListDto, AuditEntryDto, AuditListDto, CodePurposeDto, CreateUserRequest,
+    CreatedUserDto, IssuedCodeDto, ListAuditQuery, ListUsersQuery, PatchUserRequest,
+};
+use crate::routes::admin::users as admin_users;
 use crate::routes::auth::{
     LoginRequest, LogoutRequest, PasswordChangeRequest, RegisterRequest, StudentDto,
 };
@@ -36,6 +43,7 @@ use crate::routes::rewards::{
     EquipAccessoryRequest, RedeemRewardRequest, RewardItemDto, RewardItemKindDto, RewardsStateDto,
 };
 use crate::routes::root::{Health as RootHealth, Ready};
+use crate::routes::setup::{SetupRequest, SetupStatusDto};
 use crate::routes::subjects::{ChapterDto, ChaptersDto, SubjectDto, SubjectsDto};
 use crate::routes::tanya::{
     ConversationDto, ConversationListDto, ConversationModeDto, CreateConversationRequest,
@@ -44,8 +52,9 @@ use crate::routes::tanya::{
 use crate::routes::tanya_messages::{DeltaData, SendMessageRequest};
 use crate::routes::{
     auth, google_auth, google_signup, health, home, lessons, me, openapi, progress, rewards, root,
-    subjects, tanya, tanya_messages, tanya_pages,
+    setup, subjects, tanya, tanya_messages, tanya_pages,
 };
+use crate::wire::account::{AccountStatusDto, RoleDto};
 use crate::wire::mastery::{MasteryLevelDto, TrendDto};
 
 #[derive(OpenApi)]
@@ -60,6 +69,14 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         auth::login,
         auth::logout,
         auth::change_password,
+        activation::activate,
+        setup::get_status,
+        setup::complete,
+        admin_users::create,
+        admin_users::list,
+        admin_users::patch,
+        admin_users::issue_code,
+        audit_routes::list,
         google_auth::google_status,
         google_auth::google_start,
         google_auth::google_callback,
@@ -104,6 +121,22 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
             LoginRequest,
             LogoutRequest,
             PasswordChangeRequest,
+            RoleDto,
+            AccountStatusDto,
+            SetupStatusDto,
+            SetupRequest,
+            ActivateRequest,
+            AdminUserDto,
+            AdminUserListDto,
+            CreatedUserDto,
+            IssuedCodeDto,
+            CodePurposeDto,
+            CreateUserRequest,
+            PatchUserRequest,
+            ListUsersQuery,
+            ListAuditQuery,
+            AuditEntryDto,
+            AuditListDto,
             GoogleSignInDto,
             PendingGoogleSignupDto,
             CompleteGoogleSignupRequest,

@@ -17,6 +17,7 @@ export const ERROR_CODES = {
   unavailable: { status: 503, message: "The service is temporarily unavailable. Try again later." },
   timeout: { status: 504, message: "The request took too long." },
   google_disabled: { status: 404, message: "Sign-in with Google is not set up on this server." },
+  password_change_required: { status: 403, message: "The password must be changed before this can be used." },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

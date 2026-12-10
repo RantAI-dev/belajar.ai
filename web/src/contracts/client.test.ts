@@ -23,6 +23,9 @@ const STUDENT = {
   nickname: "Demo",
   grade: 7,
   theme: "system" as const,
+  role: "student" as const,
+  status: "active" as const,
+  mustChangePassword: false,
   createdAt: "2026-11-11T08:30:00.000Z",
 };
 

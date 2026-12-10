@@ -210,6 +210,11 @@ impl GoogleSignInStore for Db {
             grade: student.grade,
             // The column default: a new student follows the device until they choose in Akun.
             theme: ThemePreference::default(),
+            email: None,
+            // A Google sign-up is an active student from its first second.
+            role: belajar_core::roles::Role::Student,
+            status: belajar_core::roles::AccountStatus::Active,
+            must_change_password: false,
             created_at,
         })
     }

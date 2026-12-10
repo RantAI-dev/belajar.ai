@@ -1,3 +1,5 @@
+pub(crate) mod activation;
+pub(crate) mod admin;
 pub(crate) mod auth;
 pub(crate) mod google_auth;
 pub(crate) mod google_signup;
@@ -11,6 +13,7 @@ pub(crate) mod progress;
 pub(crate) mod progress_dto;
 pub(crate) mod rewards;
 pub(crate) mod root;
+pub(crate) mod setup;
 pub(crate) mod subject_catalog;
 pub(crate) mod subjects;
 pub(crate) mod tanya;
@@ -67,6 +70,9 @@ pub fn v1() -> Router<AppState> {
         )
         .route("/widget/asset/{*path}", get(tanya_pages::widget_asset))
         .merge(auth::routes())
+        .merge(activation::routes())
+        .merge(setup::routes())
+        .merge(admin::routes())
         .merge(google_auth::routes())
         .merge(practice::routes())
         .merge(rewards::routes())
