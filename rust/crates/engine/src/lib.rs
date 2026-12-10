@@ -222,30 +222,27 @@ fn figure_canonical(document_id: &str, asset_key: &str) -> String {
     format!("figures\n{document_id}\n{asset_key}")
 }
 
-/// The knowledge base's rerank scores. Every search hit must carry a finite one; context the
-/// knowledge base adds around a hit (`page`, `neighbour`) is never reranked, so it ranks lowest
-/// instead of failing the whole search. No scored hit at all means its reranker is down.
+/// The knowledge base's rerank scores. It reranks only its strongest hits: hits outside that
+/// window, figures, and the page and neighbour context it adds are returned without a score and
+/// rank lowest. Not one scored hit means its reranker is down, and that is an error, never a
+/// page of zeros that reads as "not in the book".
 fn kb_scores(chunks: &[Chunk]) -> Result<Vec<f64>, String> {
-    let mut scored_hits = 0usize;
-    let scores = chunks
+    let scores: Vec<Option<f64>> = chunks
         .iter()
         .map(|c| {
-            let retrieval = c.retrieval.as_ref()?;
-            match retrieval.rerank_score.filter(|score| score.is_finite()) {
-                Some(score) => {
-                    scored_hits += 1;
-                    Some(score)
-                }
-                None if retrieval.is_expansion_only() => Some(f64::NEG_INFINITY),
-                None => None,
-            }
+            c.retrieval
+                .as_ref()
+                .and_then(|r| r.rerank_score)
+                .filter(|score| score.is_finite())
         })
-        .collect::<Option<Vec<f64>>>()
-        .ok_or("the knowledge base returned a search hit without a relevance score")?;
-    if scored_hits == 0 && !chunks.is_empty() {
+        .collect();
+    if !chunks.is_empty() && scores.iter().all(Option::is_none) {
         return Err("the knowledge base scored none of its search hits".to_owned());
     }
-    Ok(scores)
+    Ok(scores
+        .into_iter()
+        .map(|score| score.unwrap_or(f64::NEG_INFINITY))
+        .collect())
 }
 
 pub fn router(state: AppState) -> Router {
@@ -458,9 +455,8 @@ mod tests {
             document_title: "Buku".into(),
             section: None,
             page: Some(1),
-            retrieval: score.map(|rerank_score| KbRetrieval {
-                rerank_score: Some(rerank_score),
-                arms: vec!["dense".into()],
+            retrieval: Some(KbRetrieval {
+                rerank_score: score,
             }),
             chunk_type: None,
             asset_key: None,
@@ -468,54 +464,34 @@ mod tests {
         }
     }
 
-    fn chunk_found_by(arms: &[&str], score: Option<f64>) -> Chunk {
-        Chunk {
-            retrieval: Some(KbRetrieval {
-                rerank_score: score,
-                arms: arms.iter().map(|arm| (*arm).to_owned()).collect(),
-            }),
-            ..chunk_with_score(None)
-        }
-    }
-
     #[tokio::test]
-    async fn context_around_a_hit_ranks_lowest_and_an_unscored_hit_is_an_error() {
+    async fn unscored_hits_rank_lowest_and_never_a_zero() {
         let state = test_support::app();
-        // What the knowledge base returns: reranked hits plus unscored page/neighbour context.
+        // What the knowledge base returns: its top hits reranked, the rest (figures, page and
+        // neighbour context) without a score.
         let normal = vec![
-            chunk_found_by(&["dense", "page"], Some(0.6)),
-            chunk_found_by(&["page"], None),
-            chunk_found_by(&["neighbour"], None),
-        ];
-        assert_eq!(
-            state.scores("q", &normal).await.unwrap(),
-            vec![0.6, f64::NEG_INFINITY, f64::NEG_INFINITY]
-        );
-        // Its reranker is down: hits come back without scores.
-        let hit_unscored = vec![
-            chunk_found_by(&["dense"], Some(0.6)),
-            chunk_found_by(&["sparse"], None),
-        ];
-        assert!(state.scores("q", &hit_unscored).await.is_err());
-        let only_context = vec![chunk_found_by(&["page"], None)];
-        assert!(state.scores("q", &only_context).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn an_unscored_passage_is_an_error_never_a_zero() {
-        let state = test_support::app();
-        let partial = vec![
-            chunk_with_score(Some(0.5)),
+            chunk_with_score(Some(0.6)),
+            chunk_with_score(None),
             Chunk {
                 retrieval: None,
                 ..chunk_with_score(None)
             },
+            chunk_with_score(Some(f64::NAN)),
         ];
-        assert!(state.scores("q", &partial).await.is_err());
-        let non_finite = vec![chunk_with_score(Some(f64::NAN))];
-        assert!(state.scores("q", &non_finite).await.is_err());
+        assert_eq!(
+            state.scores("q", &normal).await.unwrap(),
+            vec![0.6, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]
+        );
         let scored = vec![chunk_with_score(Some(0.5)), chunk_with_score(Some(0.9))];
         assert_eq!(state.scores("q", &scored).await.unwrap(), vec![0.5, 0.9]);
+    }
+
+    #[tokio::test]
+    async fn a_knowledge_base_that_scored_nothing_is_an_error() {
+        let state = test_support::app();
+        // Its reranker is down: every hit comes back without a score.
+        let none_scored = vec![chunk_with_score(None), chunk_with_score(Some(f64::NAN))];
+        assert!(state.scores("q", &none_scored).await.is_err());
     }
 
     #[tokio::test]
