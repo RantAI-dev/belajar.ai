@@ -27,8 +27,10 @@ BUDGET_STAGED="${CHECK_BUDGET_STAGED:-15}"
 # start with, later one crate or package group each, so a change rebuilds and tests only its part.
 # For each name in PARTS define <name>_paths (an extended regex over repository paths), <name>_full
 # and <name>_fast. Delete the parts this repo does not have.
-ts_paths='^web/'
-ts_full()  { (cd web && bun install --frozen-lockfile --silent && bun run typecheck && bun run lint && bun run boundaries && bun run test); }
+# The eval harness (eval/) is TypeScript run by bun too; its tests ride in this part so CI needs
+# no second bun job.
+ts_paths='^web/|^eval/'
+ts_full()  { (cd web && bun install --frozen-lockfile --silent && bun run typecheck && bun run lint && bun run boundaries && bun run test) && (cd eval && bun test); }
 ts_fast()  { (cd web && bunx biome check --staged --no-errors-on-unmatched); }
 
 rust_paths='^rust/'
