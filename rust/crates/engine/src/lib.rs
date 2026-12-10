@@ -13,6 +13,7 @@ mod pages;
 mod practice;
 pub mod prompt;
 pub mod rag;
+mod ready;
 pub mod rerank;
 
 use std::collections::HashMap;
@@ -26,15 +27,19 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bytes::Bytes;
+use hmac::{Hmac, Mac};
 use serde_json::json;
+use sha2::Sha256;
 use tokio::sync::{RwLock, mpsc};
 
 use crate::catalog::Catalog;
 use crate::config::Config;
 use crate::kb::{Chunk, Kb};
 use crate::llm::Llm;
-use crate::rag::Passage;
+use crate::rag::Retrieval;
 use crate::rerank::Reranker;
 
 pub struct App {
@@ -98,63 +103,139 @@ impl App {
         mapel: Option<&str>,
         query: &str,
         figures: Figures,
-    ) -> Result<Vec<Passage>, String> {
-        let bases = self.catalog().await?.bases_for(grade, mapel);
+    ) -> Retrieval {
+        let bases = match self.catalog().await {
+            Ok(catalog) => catalog.bases_for(grade, mapel),
+            Err(error) => {
+                return Retrieval::Unavailable(format!(
+                    "the knowledge bases could not be listed: {error}"
+                ));
+            }
+        };
         if bases.is_empty() {
-            return Ok(Vec::new());
+            return Retrieval::Insufficient { best: None };
         }
-        let chunks = self
-            .kb
-            .search(query, &bases, rag::SEARCH_CHUNKS)
-            .await
-            .map_err(|e| e.to_string())?;
+        let chunks = match self.kb.search(query, &bases, rag::SEARCH_CHUNKS).await {
+            Ok(chunks) => chunks,
+            Err(error) => {
+                return Retrieval::Unavailable(format!("the books could not be searched: {error}"));
+            }
+        };
         let chunks = rag::dedup_candidates(chunks, figures != Figures::Skip);
-        let scores = self.scores(query, &chunks).await;
-        Ok(rag::select(chunks, &scores, figures == Figures::Lead))
+        let scores = match self.scores(query, &chunks).await {
+            Ok(scores) => scores,
+            Err(error) => return Retrieval::Unavailable(error),
+        };
+        let passages = rag::select(chunks, &scores, figures == Figures::Lead);
+        let best = passages.iter().map(|p| p.score).reduce(f64::max);
+        if best.is_none_or(|b| b < rag::GROUNDED_MIN) {
+            return Retrieval::Insufficient { best };
+        }
+        Retrieval::Grounded(passages)
     }
 
-    /// The reranker's scores, or the knowledge base's own when the reranker is not there.
-    async fn scores(&self, query: &str, chunks: &[Chunk]) -> Vec<f64> {
-        let fallback = || {
-            chunks
-                .iter()
-                .map(|c| {
-                    c.retrieval
-                        .as_ref()
-                        .and_then(|r| r.rerank_score)
-                        .unwrap_or(0.0)
-                })
-                .collect::<Vec<f64>>()
-        };
+    /// The relevance of each chunk, or why it could not be scored. The knowledge base's own
+    /// scores are a fallback only when it gave a finite one for every chunk: a missing score is
+    /// not a low score, and inventing `0.0` would deny a book that is right there.
+    async fn scores(&self, query: &str, chunks: &[Chunk]) -> Result<Vec<f64>, String> {
         let Some(reranker) = &self.reranker else {
-            return fallback();
+            return kb_scores(chunks);
         };
         let documents: Vec<String> = chunks.iter().map(rag::rerank_text).collect();
         match reranker.scores(query, &documents).await {
-            Ok(scores) => scores,
+            Ok(scores) => Ok(scores),
             Err(error) => {
-                tracing::warn!(%error, "the reranker failed; using the knowledge base's order");
-                fallback()
+                tracing::warn!(%error, "the reranker failed; trying the knowledge base's own scores");
+                kb_scores(chunks)
+                    .map_err(|reason| format!("the reranker failed ({error}): {reason}"))
             }
         }
     }
 
-    /// Where belajar-server fetches a figure's image.
+    /// Where belajar-server fetches a figure's image: signed, like every file link.
     pub(crate) fn figure_url(&self, document_id: &str, asset_key: &str) -> String {
-        let mut url = format!("{}/figures/{document_id}", self.config.public_url);
-        url.push_str("?key=");
-        url.push_str(&percent_encode(asset_key));
-        url
+        let sig = self.signature(&figure_canonical(document_id, asset_key));
+        format!(
+            "{}/figures/{document_id}?key={}&sig={sig}",
+            self.config.public_url,
+            percent_encode(asset_key)
+        )
     }
 
-    /// Where belajar-server fetches a cited page: the whole book, opened at the page.
+    /// Where belajar-server fetches a cited page: the whole book, opened at the page. The
+    /// fragment stays after the query string, where a browser reads it.
     pub(crate) fn page_url(&self, document_id: &str, page: Option<u32>) -> String {
+        let sig = self.signature(&document_canonical(document_id));
         let fragment = page.map(|p| format!("#page={p}")).unwrap_or_default();
         format!(
-            "{}/documents/{document_id}{fragment}",
+            "{}/documents/{document_id}?sig={sig}{fragment}",
             self.config.public_url
         )
     }
+
+    /// HMAC-SHA256 over the canonical string, base64url without padding.
+    fn signature(&self, canonical: &str) -> String {
+        let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(self.config.url_secret.as_bytes()) else {
+            // HMAC accepts every key length; an empty signature simply verifies never.
+            return String::new();
+        };
+        mac.update(canonical.as_bytes());
+        URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
+    }
+
+    pub(crate) fn verify_document(&self, document_id: &str, sig: Option<&str>) -> bool {
+        self.verify(&document_canonical(document_id), sig)
+    }
+
+    pub(crate) fn verify_figure(
+        &self,
+        document_id: &str,
+        asset_key: &str,
+        sig: Option<&str>,
+    ) -> bool {
+        self.verify(&figure_canonical(document_id, asset_key), sig)
+    }
+
+    /// Constant-time comparison, and never before the caller has a signature to compare.
+    fn verify(&self, canonical: &str, sig: Option<&str>) -> bool {
+        let Some(sig) = sig else {
+            return false;
+        };
+        let Ok(provided) = URL_SAFE_NO_PAD.decode(sig) else {
+            return false;
+        };
+        let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(self.config.url_secret.as_bytes()) else {
+            return false;
+        };
+        mac.update(canonical.as_bytes());
+        mac.verify_slice(&provided).is_ok()
+    }
+}
+
+/// What a book's signature covers.
+fn document_canonical(document_id: &str) -> String {
+    format!("documents\n{document_id}")
+}
+
+/// What a figure's signature covers.
+fn figure_canonical(document_id: &str, asset_key: &str) -> String {
+    format!("figures\n{document_id}\n{asset_key}")
+}
+
+/// The knowledge base's rerank scores, only when it gave a finite one for every chunk.
+fn kb_scores(chunks: &[Chunk]) -> Result<Vec<f64>, String> {
+    chunks
+        .iter()
+        .map(|c| {
+            c.retrieval
+                .as_ref()
+                .and_then(|r| r.rerank_score)
+                .filter(|score| score.is_finite())
+        })
+        .collect::<Option<Vec<f64>>>()
+        .ok_or_else(|| {
+            "the knowledge base returned no relevance score for every passage".to_owned()
+        })
 }
 
 pub fn router(state: AppState) -> Router {
@@ -176,6 +257,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state.clone());
     Router::new()
         .route("/health", get(health))
+        .route("/health/ready", get(ready::ready))
         .merge(api)
         .merge(files)
         .with_state(state)
@@ -314,4 +396,135 @@ pub(crate) fn error_frame(message: &str) -> Bytes {
         "error",
         &json!({ "error": { "message": message, "type": "belajar_engine", "code": "pipeline_failed" }, "status": 502 }),
     )
+}
+
+/// The stream's `event: error` when a dependency is down: the student should retry, and must not
+/// be told the books have nothing on the topic.
+pub(crate) fn error_frame_degraded() -> Bytes {
+    event_frame(
+        "error",
+        &json!({ "error": { "message": "the books are unavailable right now", "type": "belajar_engine", "code": "retrieval_degraded" }, "status": 503 }),
+    )
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::*;
+
+    #[allow(clippy::expect_used, reason = "tests")]
+    pub(crate) fn app_with(kb_url: &str, llm_url: &str, rerank_url: Option<&str>) -> AppState {
+        let config = Config {
+            addr: "127.0.0.1:0".into(),
+            public_url: "http://127.0.0.1:18095".into(),
+            kb_url: kb_url.into(),
+            kb_key: "k".into(),
+            llm_url: llm_url.into(),
+            llm_model: "base".into(),
+            rerank_url: rerank_url.map(str::to_owned),
+            client_keys: HashMap::new(),
+            url_secret: "test-secret-test-secret-test-secret".into(),
+            cache_dir: std::path::PathBuf::from("/tmp/pilot-test-cache"),
+            timeout: Duration::from_secs(5),
+        };
+        Arc::new(App::new(config).expect("test app"))
+    }
+
+    pub(crate) fn app() -> AppState {
+        app_with("http://127.0.0.1:1", "http://127.0.0.1:2", None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "tests")]
+
+    use super::*;
+    use crate::kb::Retrieval as KbRetrieval;
+
+    fn chunk_with_score(score: Option<f64>) -> Chunk {
+        Chunk {
+            content: "isi".into(),
+            document_id: "doc-1".into(),
+            document_title: "Buku".into(),
+            section: None,
+            page: Some(1),
+            retrieval: score.map(|rerank_score| KbRetrieval {
+                rerank_score: Some(rerank_score),
+            }),
+            chunk_type: None,
+            asset_key: None,
+            contextual_prefix: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unscored_passage_is_an_error_never_a_zero() {
+        let state = test_support::app();
+        let partial = vec![
+            chunk_with_score(Some(0.5)),
+            Chunk {
+                retrieval: None,
+                ..chunk_with_score(None)
+            },
+        ];
+        assert!(state.scores("q", &partial).await.is_err());
+        let non_finite = vec![chunk_with_score(Some(f64::NAN))];
+        assert!(state.scores("q", &non_finite).await.is_err());
+        let scored = vec![chunk_with_score(Some(0.5)), chunk_with_score(Some(0.9))];
+        assert_eq!(state.scores("q", &scored).await.unwrap(), vec![0.5, 0.9]);
+    }
+
+    #[tokio::test]
+    async fn a_knowledge_base_that_is_down_is_unavailable_not_empty() {
+        let state = test_support::app();
+        let retrieval = state.retrieve(7, None, "q", Figures::Skip).await;
+        assert!(matches!(retrieval, Retrieval::Unavailable(_)));
+    }
+
+    fn sig_of(url: &str) -> &str {
+        let query = url
+            .split_once('?')
+            .map(|(_, rest)| rest)
+            .unwrap_or_default();
+        let query = query.split('#').next().unwrap_or_default();
+        query
+            .split('&')
+            .find_map(|part| part.strip_prefix("sig="))
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn signed_links_verify_and_keep_the_page_fragment_last() {
+        let state = test_support::app();
+        let page = state.page_url("doc-1", Some(7));
+        assert!(page.contains("?sig="));
+        assert!(page.ends_with("#page=7"));
+        let sig = sig_of(&page);
+        assert!(state.verify_document("doc-1", Some(sig)));
+
+        let key = "documents/t/doc-1/assets/fig-p3.jpg";
+        let figure = state.figure_url("doc-1", key);
+        assert!(state.verify_figure("doc-1", key, Some(sig_of(&figure))));
+    }
+
+    #[test]
+    fn a_tampered_link_is_rejected() {
+        let state = test_support::app();
+        let page = state.page_url("doc-1", None);
+        let sig = sig_of(&page);
+        assert!(!state.verify_document("doc-2", Some(sig)));
+        let head = if sig.starts_with('A') { "B" } else { "A" };
+        let tampered = format!("{head}{}", sig.get(1..).unwrap_or_default());
+        assert!(!state.verify_document("doc-1", Some(&tampered)));
+
+        let key = "documents/t/doc-1/assets/fig-p3.jpg";
+        let figure = state.figure_url("doc-1", key);
+        let fig_sig = sig_of(&figure);
+        assert!(!state.verify_figure(
+            "doc-1",
+            "documents/t/doc-2/assets/fig-p3.jpg",
+            Some(fig_sig)
+        ));
+        assert!(!state.verify_document("doc-1", None));
+    }
 }

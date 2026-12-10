@@ -2,10 +2,11 @@
 //! public, the services it talks to are not.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     /// Where this service listens, e.g. `127.0.0.1:18095`.
     pub addr: String,
@@ -24,10 +25,34 @@ pub struct Config {
     pub rerank_url: Option<String>,
     /// Bearer keys belajar-server sends, each tied to a grade: `7.ask=<key>,7.learn=<key>,...`.
     pub client_keys: HashMap<String, u8>,
+    /// Signs the book and figure links, so only a learner holding one can fetch a file.
+    pub url_secret: String,
     /// Where original books are cached after the first download.
     pub cache_dir: PathBuf,
     /// Per request to the knowledge base, the reranker or the first token of the model.
     pub timeout: Duration,
+}
+
+/// Printed on startup and in errors: never the keys or the signing secret.
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("addr", &self.addr)
+            .field("public_url", &self.public_url)
+            .field("kb_url", &self.kb_url)
+            .field("kb_key", &"[redacted]")
+            .field("llm_url", &self.llm_url)
+            .field("llm_model", &self.llm_model)
+            .field("rerank_url", &self.rerank_url)
+            .field(
+                "client_keys",
+                &format!("[{} redacted]", self.client_keys.len()),
+            )
+            .field("url_secret", &"[redacted]")
+            .field("cache_dir", &self.cache_dir)
+            .field("timeout", &self.timeout)
+            .finish()
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -80,6 +105,18 @@ pub fn parse_client_keys(raw: &str) -> Result<HashMap<String, u8>, String> {
     Ok(keys)
 }
 
+/// `PILOT_URL_SECRET`: long enough that guessing it is not the cheapest way into the books.
+fn parse_url_secret(raw: &str) -> Result<String, ConfigError> {
+    let secret = raw.trim();
+    if secret.len() < 32 {
+        return Err(ConfigError::Invalid {
+            name: "PILOT_URL_SECRET",
+            reason: "it must be at least 32 bytes".into(),
+        });
+    }
+    Ok(secret.to_owned())
+}
+
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         let key_file = required("PILOT_KB_KEY_FILE")?;
@@ -113,6 +150,7 @@ impl Config {
             .unwrap_or(120);
         let addr = optional("PILOT_ADDR").unwrap_or_else(|| "127.0.0.1:18095".into());
         let public_url = optional("PILOT_PUBLIC_URL").unwrap_or_else(|| format!("http://{addr}"));
+        let url_secret = parse_url_secret(&required("PILOT_URL_SECRET")?)?;
         Ok(Self {
             addr,
             public_url: public_url.trim_end_matches('/').to_owned(),
@@ -122,6 +160,7 @@ impl Config {
             llm_model: optional("PILOT_LLM_MODEL").unwrap_or_else(|| "base".into()),
             rerank_url: optional("PILOT_RERANK_URL").map(|u| u.trim_end_matches('/').to_owned()),
             client_keys,
+            url_secret,
             cache_dir: PathBuf::from(
                 optional("PILOT_CACHE_DIR").unwrap_or_else(|| "pilot-cache".into()),
             ),
@@ -151,5 +190,34 @@ mod tests {
         assert!(parse_client_keys("13.ask=x").is_err());
         assert!(parse_client_keys("x.ask=y").is_err());
         assert!(parse_client_keys("7.ask=").is_err());
+    }
+
+    #[test]
+    fn the_signing_secret_must_be_at_least_32_bytes() {
+        assert!(parse_url_secret("too-short").is_err());
+        assert!(parse_url_secret("").is_err());
+        let secret = "0123456789abcdef0123456789abcdef";
+        assert_eq!(parse_url_secret(secret).unwrap(), secret);
+    }
+
+    #[test]
+    fn debug_never_prints_a_key_or_the_signing_secret() {
+        let config = Config {
+            addr: "127.0.0.1:0".into(),
+            public_url: "http://127.0.0.1:0".into(),
+            kb_url: "http://127.0.0.1:1".into(),
+            kb_key: "kb-secret".into(),
+            llm_url: "http://127.0.0.1:2".into(),
+            llm_model: "base".into(),
+            rerank_url: None,
+            client_keys: HashMap::from([("client-secret".to_owned(), 7)]),
+            url_secret: "signing-secret-signing-secret-01".into(),
+            cache_dir: PathBuf::from("/tmp/cache"),
+            timeout: Duration::from_secs(5),
+        };
+        let printed = format!("{config:?}");
+        assert!(!printed.contains("kb-secret"));
+        assert!(!printed.contains("client-secret"));
+        assert!(!printed.contains("signing-secret"));
     }
 }

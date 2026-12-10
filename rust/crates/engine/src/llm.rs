@@ -63,6 +63,20 @@ impl Llm {
         })
     }
 
+    /// Whether the model server answers its own `/health` within `timeout`.
+    pub async fn healthy(&self, timeout: Duration) -> bool {
+        match self
+            .http
+            .get(format!("{}/health", self.url))
+            .timeout(timeout)
+            .send()
+            .await
+        {
+            Ok(response) => response.status().is_success(),
+            Err(_) => false,
+        }
+    }
+
     fn body(
         &self,
         messages: &[Message],
