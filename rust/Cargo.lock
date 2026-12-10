@@ -154,6 +154,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "belajar-engine"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "eventsource-stream",
+ "futures",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "belajar-fake-upstream"
 version = "0.1.0"
 dependencies = [
