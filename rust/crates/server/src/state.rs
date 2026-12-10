@@ -12,6 +12,7 @@ use belajar_ports::engine_admin::EngineAdmin;
 use belajar_ports::eval::EvalStore;
 use belajar_ports::google::GoogleSignInStore;
 use belajar_ports::home::HomeStore;
+use belajar_ports::invites::InviteStore;
 use belajar_ports::lessons::LessonStore;
 use belajar_ports::practice::PracticeStore;
 use belajar_ports::progress::ProgressStore;
@@ -50,6 +51,7 @@ pub struct AppState {
     pub progress: Arc<dyn ProgressStore>,
     pub eval: Arc<dyn EvalStore>,
     pub classes: Arc<dyn ClassStore>,
+    pub invites: Arc<dyn InviteStore>,
     pub rewards: Arc<dyn RewardStore>,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
@@ -87,6 +89,7 @@ impl AppState {
             progress: db.clone(),
             eval: db.clone(),
             classes: db.clone(),
+            invites: db.clone(),
             rewards: db,
             upstream: deps.upstream,
             clock: deps.clock.clone(),

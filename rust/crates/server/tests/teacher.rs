@@ -267,3 +267,121 @@ async fn a_class_is_only_its_teachers(pool: PgPool) {
     assert_eq!(bad.status, StatusCode::BAD_REQUEST);
     assert_eq!(bad.body["error"]["code"], "invalid_request");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_assignment_is_edited_and_deleted_but_a_started_one_keeps_its_questions(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let (owner, _) = setup_superadmin(&app, &pool).await;
+    let guru = teacher(&app, &owner, "bu.sari").await;
+    let other = teacher(&app, &owner, "pak.dodi").await;
+    let class = app
+        .post(
+            "/v1/teacher/classes",
+            json!({ "name": "7A", "grade": 7 }),
+            Some(&guru),
+        )
+        .await;
+    let class_id = class.body["id"].as_str().unwrap().to_owned();
+    let body = |title: &str, count: u16, due: Value| {
+        json!({
+            "title": title, "subjectId": "ipa", "topic": "Pemuaian",
+            "practiceType": "mcq_normal", "totalQuestions": count, "dueAt": due,
+        })
+    };
+    let created = app
+        .post(
+            &format!("/v1/teacher/classes/{class_id}/assignments"),
+            body("Latihan", 5, json!("2026-12-20T10:00:00.000Z")),
+            Some(&guru),
+        )
+        .await;
+    let assignment_id = created.body["id"].as_str().unwrap().to_owned();
+    let path = format!("/v1/teacher/classes/{class_id}/assignments/{assignment_id}");
+
+    // Nobody started it yet: everything may change, and the due date may go.
+    let edited = app
+        .put(
+            &path,
+            body("Latihan pemuaian", 10, Value::Null),
+            Some(&guru),
+        )
+        .await;
+    assert_eq!(edited.status, StatusCode::OK, "{}", edited.text);
+    assert_eq!(edited.body["title"], "Latihan pemuaian");
+    assert_eq!(edited.body["totalQuestions"], 10);
+    assert!(edited.body["dueAt"].is_null());
+
+    // Another teacher sees nothing to edit or delete.
+    let peek = app
+        .put(&path, body("x", 5, Value::Null), Some(&other))
+        .await;
+    assert_eq!(peek.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.delete(&path, Some(&other)).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    // A student starts it: its questions are fixed, its title and due date are not.
+    let rani = app.student("rani").await;
+    let joined = app
+        .post(
+            "/v1/classes/join",
+            json!({ "code": class.body["joinCode"] }),
+            Some(&rani),
+        )
+        .await;
+    assert_eq!(joined.status, StatusCode::OK);
+    let rani_id: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = 'rani'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let set_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO practice_sets (id, student_id, subject_id, topic, practice_type, \
+             total_questions, status, practice, assignment_id) \
+         VALUES ($1, $2, 'ipa', 'Pemuaian', 'mcq_normal', 10, 'ready', '{}'::jsonb, $3::uuid)",
+    )
+    .bind(set_id)
+    .bind(rani_id)
+    .bind(&assignment_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let locked = app
+        .put(
+            &path,
+            body("Latihan pemuaian", 15, Value::Null),
+            Some(&guru),
+        )
+        .await;
+    assert_eq!(locked.status, StatusCode::CONFLICT, "{}", locked.text);
+    assert_eq!(locked.body["error"]["code"], "conflict");
+    let retitled = app
+        .put(
+            &path,
+            body("Pemuaian (wajib)", 10, json!("2026-12-22T10:00:00.000Z")),
+            Some(&guru),
+        )
+        .await;
+    assert_eq!(retitled.status, StatusCode::OK, "{}", retitled.text);
+    assert_eq!(retitled.body["title"], "Pemuaian (wajib)");
+
+    // Deleted: gone from the class and the student's list, but the student keeps the set.
+    assert_eq!(
+        app.delete(&path, Some(&guru)).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.get(&path, Some(&guru)).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let mine = app.get("/v1/me/assignments", Some(&rani)).await;
+    assert_eq!(mine.body["data"].as_array().unwrap().len(), 0);
+    let kept: Option<Uuid> =
+        sqlx::query_scalar("SELECT assignment_id FROM practice_sets WHERE id = $1")
+            .bind(set_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(kept, None);
+}

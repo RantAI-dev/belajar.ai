@@ -68,6 +68,9 @@ const AUDIT_LABEL: Readonly<Record<string, string>> = {
   "eval.review_cleared": "Tanda kasus eval dihapus",
   "class.student_added": "Siswa ditambahkan ke kelas",
   "class.student_removed": "Siswa dikeluarkan dari kelas",
+  "invite.created": "Undangan guru dibuat",
+  "invite.revoked": "Undangan guru dicabut",
+  "invite.used": "Guru mendaftar dengan undangan",
 };
 
 /** An audit action in words; an action this page does not know yet shows as the server names it. */

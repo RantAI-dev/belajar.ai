@@ -186,3 +186,26 @@ export const joinClassMessage = (problem: ApiProblem): FormMessage =>
         not_found: "Kode kelas tidak dikenal. Cek lagi ke gurumu.",
         permission_denied: "Hanya akun siswa yang bisa bergabung ke kelas.",
       });
+
+/** Making or changing an assignment from the teacher pages. */
+export const assignmentMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict:
+      "Sudah ada siswa yang mulai mengerjakan, jadi soalnya tidak bisa diganti. Judul dan tenggat tetap bisa diubah.",
+    not_found: "Tugas ini sudah tidak ada. Muat ulang halaman.",
+  });
+
+/** A teacher signing up with an invitation code. A bad code never says which way it is bad. */
+export const teacherSignupMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    unauthenticated:
+      "Kode undangan tidak cocok, sudah dipakai, atau sudah tidak berlaku. Minta kode baru ke admin.",
+    conflict: "Nama pengguna atau email ini sudah dipakai akun lain. Pilih yang lain.",
+  });
+
+/** Making or revoking a teacher invitation from the admin pages. */
+export const inviteMessage = (problem: ApiProblem): string => {
+  if (problem.code === "conflict") return "Undangan ini sudah dipakai, jadi tidak bisa dicabut.";
+  if (problem.code === "not_found") return "Undangan ini sudah tidak ada. Muat ulang halaman.";
+  return generalMessage(problem);
+};

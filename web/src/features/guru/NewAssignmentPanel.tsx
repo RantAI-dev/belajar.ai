@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { FormMessage } from "../../contracts/messages";
 import type { Result } from "../../contracts/result";
 import { Button, Card, cx, FormAlert, SelectField, TextField } from "../../ui";
@@ -6,6 +6,8 @@ import {
   type Assignment,
   type Chapter,
   dueAtFrom,
+  dueParts,
+  isPracticeType,
   PRACTICE_TYPES,
   type PracticeType,
   practiceTypeLabel,
@@ -26,38 +28,52 @@ export type NewAssignment = {
 export type NewAssignmentPanelProps = {
   readonly loadSubjects: () => Promise<Result<readonly Subject[], string>>;
   readonly loadChapters: (subjectId: string) => Promise<Result<readonly Chapter[], string>>;
-  readonly onCreate: (a: NewAssignment) => Promise<Result<Assignment, FormMessage>>;
-  readonly onCreated: (a: Assignment) => void;
+  readonly onSave: (a: NewAssignment) => Promise<Result<Assignment, FormMessage>>;
+  readonly onSaved: (a: Assignment) => void;
   readonly onCancel: () => void;
+  /** Editing this assignment instead of making a new one. */
+  readonly initial?: Assignment;
+  /** A student already started it: only the title and due date may change. */
+  readonly locked?: boolean;
 };
 
 /** One assignment: which chapter, what kind of questions, how many, and by when. */
 export function NewAssignmentPanel({
   loadSubjects,
   loadChapters,
-  onCreate,
-  onCreated,
+  onSave,
+  onSaved,
   onCancel,
+  initial,
+  locked = false,
 }: NewAssignmentPanelProps) {
+  const editing = initial !== undefined;
+  const due = dueParts(initial?.dueAt);
   const [subjects, setSubjects] = useState<readonly Subject[] | null>(null);
-  const [subjectId, setSubjectId] = useState("");
+  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? "");
   const [chapters, setChapters] = useState<readonly Chapter[]>([]);
   const [chapterId, setChapterId] = useState("");
-  const [title, setTitle] = useState("");
-  const [titleTouched, setTitleTouched] = useState(false);
-  const [type, setType] = useState<PracticeType>("mcq_normal");
-  const [count, setCount] = useState<number>(10);
-  const [dueDate, setDueDate] = useState("");
-  const [dueTime, setDueTime] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [titleTouched, setTitleTouched] = useState(editing);
+  const [type, setType] = useState<PracticeType>(
+    initial && isPracticeType(initial.practiceType) ? initial.practiceType : "mcq_normal",
+  );
+  const [count, setCount] = useState<number>(initial?.totalQuestions ?? 10);
+  const [dueDate, setDueDate] = useState(due.date);
+  const [dueTime, setDueTime] = useState(due.time);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<FormMessage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // The edited assignment's chapter, chosen once its subject's chapters arrive.
+  const wantChapter = useRef(initial?.chapterId ?? null);
 
   useEffect(() => {
     void loadSubjects().then((r) => {
       if (!r.ok) return setLoadError(r.error);
       setSubjects(r.value);
-      setSubjectId(r.value[0]?.id ?? "");
+      setSubjectId((current) =>
+        current !== "" && r.value.some((s) => s.id === current) ? current : (r.value[0]?.id ?? ""),
+      );
     });
   }, [loadSubjects]);
 
@@ -68,7 +84,9 @@ export function NewAssignmentPanel({
     void loadChapters(subjectId).then((r) => {
       if (!r.ok) return setLoadError(r.error);
       setChapters(r.value);
-      setChapterId(r.value[0]?.id ?? "");
+      const wanted = r.value.find((c) => c.id === wantChapter.current);
+      wantChapter.current = null;
+      setChapterId(wanted?.id ?? r.value[0]?.id ?? "");
     });
   }, [subjectId, loadChapters]);
 
@@ -79,7 +97,7 @@ export function NewAssignmentPanel({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (chapter === undefined) {
+    if (!locked && chapter === undefined) {
       setMessage({ form: "Pilih bab yang mau dilatih.", fields: {} });
       return;
     }
@@ -88,20 +106,29 @@ export function NewAssignmentPanel({
       setMessage({ form: null, fields: { dueAt: "Tanggalnya belum benar." } });
       return;
     }
+    // A started assignment keeps its questions exactly as they were.
+    const content =
+      locked && initial
+        ? {
+            subjectId: initial.subjectId,
+            chapterId: initial.chapterId ?? null,
+            topic: initial.topic,
+            practiceType: isPracticeType(initial.practiceType) ? initial.practiceType : type,
+            totalQuestions: initial.totalQuestions,
+          }
+        : {
+            subjectId,
+            chapterId: chapter?.id ?? null,
+            topic: chapter?.title ?? "",
+            practiceType: type,
+            totalQuestions: count,
+          };
     setBusy(true);
     setMessage(null);
-    const r = await onCreate({
-      title: shownTitle.trim(),
-      subjectId,
-      chapterId: chapter.id,
-      topic: chapter.title,
-      practiceType: type,
-      totalQuestions: count,
-      dueAt,
-    });
+    const r = await onSave({ title: shownTitle.trim(), dueAt, ...content });
     setBusy(false);
     if (!r.ok) return setMessage(r.error);
-    onCreated(r.value);
+    onSaved(r.value);
   };
 
   return (
@@ -112,13 +139,19 @@ export function NewAssignmentPanel({
       className="flex flex-col gap-4"
     >
       <h2 id="tugas-baru" className="m-0 font-display text-[22px] font-semibold">
-        Beri tugas latihan
+        {editing ? "Ubah tugas" : "Beri tugas latihan"}
       </h2>
+      {locked && (
+        <p className="m-0 text-[15px] font-semibold text-ink-muted">
+          Sudah ada siswa yang mulai, jadi mapel, bab, jenis dan jumlah soal dikunci. Judul dan
+          tenggat tetap bisa diubah.
+        </p>
+      )}
       {loadError !== null && <FormAlert tone="error">{loadError}</FormAlert>}
       <SelectField
         label="Mapel"
         value={subjectId}
-        disabled={subjects === null}
+        disabled={subjects === null || locked}
         options={(subjects ?? []).map((s) => ({ value: s.id, label: s.name }))}
         onValueChange={setSubjectId}
         {...(message?.fields.subjectId === undefined ? {} : { error: message.fields.subjectId })}
@@ -126,7 +159,7 @@ export function NewAssignmentPanel({
       <SelectField
         label="Bab"
         value={chapterId}
-        disabled={chapters.length === 0}
+        disabled={chapters.length === 0 || locked}
         options={
           chapters.length === 0
             ? [{ value: "", label: subject ? "Memuat bab…" : "Pilih mapel dulu" }]
@@ -148,7 +181,13 @@ export function NewAssignmentPanel({
         <legend className="mb-2 p-0 text-[15px] font-extrabold text-ink-muted">Jenis soal</legend>
         <div className="flex flex-wrap gap-2">
           {PRACTICE_TYPES.map((t) => (
-            <Choice key={t} selected={type === t} onSelect={() => setType(t)} name="jenis">
+            <Choice
+              key={t}
+              selected={type === t}
+              disabled={locked}
+              onSelect={() => setType(t)}
+              name="jenis"
+            >
               {practiceTypeLabel(t)}
             </Choice>
           ))}
@@ -158,13 +197,19 @@ export function NewAssignmentPanel({
         <legend className="mb-2 p-0 text-[15px] font-extrabold text-ink-muted">Jumlah soal</legend>
         <div className="flex flex-wrap gap-2">
           {QUESTION_COUNTS.map((n) => (
-            <Choice key={n} selected={count === n} onSelect={() => setCount(n)} name="jumlah">
+            <Choice
+              key={n}
+              selected={count === n}
+              disabled={locked}
+              onSelect={() => setCount(n)}
+              name="jumlah"
+            >
               {`${n} soal`}
             </Choice>
           ))}
         </div>
       </fieldset>
-      <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_150px] items-end gap-3">
         <TextField
           label="Tenggat (boleh kosong)"
           type="date"
@@ -186,9 +231,9 @@ export function NewAssignmentPanel({
           type="submit"
           loading={busy}
           loadingLabel="Menyimpan…"
-          disabled={chapter === undefined}
+          disabled={!locked && chapter === undefined}
         >
-          Beri tugas
+          {editing ? "Simpan perubahan" : "Beri tugas"}
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           Batal
@@ -200,11 +245,13 @@ export function NewAssignmentPanel({
 
 function Choice({
   selected,
+  disabled = false,
   onSelect,
   name,
   children,
 }: {
   readonly selected: boolean;
+  readonly disabled?: boolean;
   readonly onSelect: () => void;
   readonly name: string;
   readonly children: string;
@@ -212,13 +259,21 @@ function Choice({
   return (
     <label
       className={cx(
-        "inline-flex min-h-11 cursor-pointer items-center rounded-chip border-2 px-3.5 text-[15px] font-extrabold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primary",
+        "inline-flex min-h-11 items-center rounded-chip border-2 px-3.5 text-[15px] font-extrabold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primary",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         selected
           ? "border-primary bg-primary-soft text-primary-ink"
-          : "border-line-strong hover:bg-surface-alt",
+          : cx("border-line-strong", !disabled && "hover:bg-surface-alt"),
       )}
     >
-      <input type="radio" name={name} checked={selected} onChange={onSelect} className="sr-only" />
+      <input
+        type="radio"
+        name={name}
+        checked={selected}
+        disabled={disabled}
+        onChange={onSelect}
+        className="sr-only"
+      />
       {children}
     </label>
   );

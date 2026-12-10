@@ -9,6 +9,7 @@ mod conversations;
 mod eval;
 mod google;
 mod home;
+mod invites;
 mod lessons;
 mod practice;
 mod progress;

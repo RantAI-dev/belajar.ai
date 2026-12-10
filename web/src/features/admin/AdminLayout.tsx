@@ -1,6 +1,6 @@
 import { StaffLayout, type StaffLayoutProps } from "../../ui";
 
-export type AdminTab = "pengguna" | "qa" | "audit" | "akses";
+export type AdminTab = "pengguna" | "undangan" | "qa" | "audit" | "akses";
 
 export type AdminLayoutProps = Omit<StaffLayoutProps<AdminTab>, "title">;
 

@@ -181,6 +181,26 @@ pub trait ClassStore: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<Assignment, StoreError>;
 
+    /// Replaces an assignment's fields. The title and due date always change; the subject,
+    /// chapter, topic, kind and count only while no student has a set for it, else `Conflict`
+    /// and nothing changes. `NotFound` for another teacher's class or another class's assignment.
+    async fn update_assignment(
+        &self,
+        teacher: Uuid,
+        class: Uuid,
+        assignment: Uuid,
+        changed: &NewAssignment<'_>,
+        now: DateTime<Utc>,
+    ) -> Result<Assignment, StoreError>;
+
+    /// Deletes an assignment. Sets students already made for it stay theirs, as ordinary practice.
+    async fn delete_assignment(
+        &self,
+        teacher: Uuid,
+        class: Uuid,
+        assignment: Uuid,
+    ) -> Result<(), StoreError>;
+
     /// The class's assignments, newest first.
     async fn list_assignments(
         &self,

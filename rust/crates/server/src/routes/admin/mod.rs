@@ -6,6 +6,7 @@ pub(crate) mod audit;
 pub(crate) mod dto;
 pub(crate) mod eval;
 pub(crate) mod eval_dto;
+pub(crate) mod invites;
 pub(crate) mod users;
 
 use axum::Router;
@@ -19,6 +20,8 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/{id}", patch(users::patch))
         .route("/admin/users/{id}/codes", post(users::issue_code))
         .route("/admin/audit", get(audit::list))
+        .route("/admin/invites", get(invites::list).post(invites::create))
+        .route("/admin/invites/{id}/revoke", post(invites::revoke))
         .route(
             "/admin/access/tenants",
             get(access::list_tenants).post(access::create_tenant),

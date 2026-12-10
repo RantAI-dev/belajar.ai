@@ -12,6 +12,8 @@ export type { NewAccount } from "./CreateUserPanel";
 export { EvalRunScreen, type EvalRunScreenProps } from "./EvalRunScreen";
 export { type EvalRunPage, EvalRunsScreen, type EvalRunsScreenProps } from "./EvalRunsScreen";
 export type { EvalKind, EvalReview, EvalRun, EvalRunDetail, ReviewVerdict } from "./eval";
+export { type InvitePage, InvitesScreen, type InvitesScreenProps } from "./InvitesScreen";
+export type { IssuedInvite, TeacherInvite } from "./invites";
 export type { NewEngineKey } from "./NewKeyPanel";
 export {
   type AdminUser,

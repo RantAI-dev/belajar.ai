@@ -6,12 +6,15 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use belajar_ports::classes::NewAssignment;
+use belajar_ports::store::StoreError;
+use belajar_ports::upstream::PracticeType;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::RequestId;
 use crate::api_error::{ApiError, ErrorBody};
 use crate::current_user::TeacherActor;
+use crate::error_codes::ErrorCode;
 use crate::routes::practice::practice_dto::practice_type_from_name;
 use crate::routes::subject_catalog;
 use crate::routes::teacher::dto::{
@@ -50,10 +53,62 @@ pub(crate) async fn create(
     ApiJson(req): ApiJson<CreateAssignmentRequest>,
 ) -> Response {
     let teacher = actor.0.user_id;
-    let class = match state.classes.get_class(teacher, class_id).await {
-        Ok(class) => class,
-        Err(err) => return store_errors::into_response(err, &id.0),
+    let checked = match checked(&state, teacher, class_id, &req, &id).await {
+        Ok(checked) => checked,
+        Err(response) => return *response,
     };
+    let now = state.clock.now();
+    match state
+        .classes
+        .create_assignment(teacher, class_id, &checked.as_new(), now)
+        .await
+    {
+        Ok(assignment) => {
+            (StatusCode::CREATED, Json(AssignmentDto::from(assignment))).into_response()
+        }
+        Err(err) => store_errors::into_response(err, &id.0),
+    }
+}
+
+/// An assignment request that passed every check, owning its trimmed fields.
+struct Checked {
+    title: String,
+    subject_id: String,
+    chapter_id: Option<String>,
+    topic: String,
+    practice_type: PracticeType,
+    total_questions: u16,
+    due_at: Option<DateTime<Utc>>,
+}
+
+impl Checked {
+    fn as_new(&self) -> NewAssignment<'_> {
+        NewAssignment {
+            title: &self.title,
+            subject_id: &self.subject_id,
+            chapter_id: self.chapter_id.as_deref(),
+            topic: &self.topic,
+            practice_type: self.practice_type,
+            total_questions: self.total_questions,
+            due_at: self.due_at,
+        }
+    }
+}
+
+/// Validates a create or replace body against the teacher's class: every bad field at once, and
+/// a subject that exists for the class's grade, as it must when a student picks it.
+async fn checked(
+    state: &AppState,
+    teacher: Uuid,
+    class_id: Uuid,
+    req: &CreateAssignmentRequest,
+    id: &RequestId,
+) -> Result<Checked, Box<Response>> {
+    let class = state
+        .classes
+        .get_class(teacher, class_id)
+        .await
+        .map_err(|err| Box::new(store_errors::into_response(err, &id.0)))?;
     let title = req.title.trim();
     let topic = req.topic.trim();
     let chapter = req
@@ -94,7 +149,6 @@ pub(crate) async fn create(
             None
         }
     };
-    // The subject must exist for the class's grade, as it must when a student picks it.
     let subject = match subject_catalog::resolve_subject(
         state.upstream.as_ref(),
         class.grade,
@@ -112,35 +166,100 @@ pub(crate) async fn create(
         }
         Err(err) => {
             if !errors.is_empty() {
-                return ApiError::invalid(errors).into_response(&id.0);
+                return Err(Box::new(ApiError::invalid(errors).into_response(&id.0)));
             }
-            return upstream_errors::into_response(&err, &id.0);
+            return Err(Box::new(upstream_errors::into_response(&err, &id.0)));
         }
     };
     let (Some(subject), Some(practice_type), Some(total)) = (subject, practice_type, total) else {
-        return ApiError::invalid(errors).into_response(&id.0);
+        return Err(Box::new(ApiError::invalid(errors).into_response(&id.0)));
     };
     if !errors.is_empty() {
-        return ApiError::invalid(errors).into_response(&id.0);
+        return Err(Box::new(ApiError::invalid(errors).into_response(&id.0)));
     }
-    let new = NewAssignment {
-        title,
-        subject_id: &subject.id,
-        chapter_id: chapter,
-        topic,
+    Ok(Checked {
+        title: title.to_owned(),
+        subject_id: subject.id,
+        chapter_id: chapter.map(str::to_owned),
+        topic: topic.to_owned(),
         practice_type,
         total_questions: total,
         due_at,
+    })
+}
+
+#[utoipa::path(
+    put,
+    operation_id = "teacher_replace_assignment",
+    path = "/v1/teacher/classes/{id}/assignments/{assignmentId}",
+    params(
+        ("id" = Uuid, Path, description = "The class"),
+        ("assignmentId" = Uuid, Path, description = "An assignment of the class"),
+    ),
+    request_body = CreateAssignmentRequest,
+    responses(
+        (status = 200, description = "The assignment with its new fields", body = AssignmentDto),
+        (status = 400, body = ErrorBody),
+        (status = 401, body = ErrorBody),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, description = "A student already started it: only the title and due date may change", body = ErrorBody),
+        (status = 503, description = "The subject list could not be read", body = ErrorBody),
+    )
+)]
+pub(crate) async fn replace(
+    state: State<AppState>,
+    Extension(id): Extension<RequestId>,
+    actor: TeacherActor,
+    Path((class_id, assignment_id)): Path<(Uuid, Uuid)>,
+    ApiJson(req): ApiJson<CreateAssignmentRequest>,
+) -> Response {
+    let teacher = actor.0.user_id;
+    let checked = match checked(&state, teacher, class_id, &req, &id).await {
+        Ok(checked) => checked,
+        Err(response) => return *response,
     };
     let now = state.clock.now();
     match state
         .classes
-        .create_assignment(teacher, class_id, &new, now)
+        .update_assignment(teacher, class_id, assignment_id, &checked.as_new(), now)
         .await
     {
-        Ok(assignment) => {
-            (StatusCode::CREATED, Json(AssignmentDto::from(assignment))).into_response()
-        }
+        Ok(assignment) => Json(AssignmentDto::from(assignment)).into_response(),
+        Err(StoreError::Conflict) => ApiError::new(ErrorCode::Conflict)
+            .message("A student already started this assignment: only its title and due date can change.")
+            .into_response(&id.0),
+        Err(err) => store_errors::into_response(err, &id.0),
+    }
+}
+
+#[utoipa::path(
+    delete,
+    operation_id = "teacher_delete_assignment",
+    path = "/v1/teacher/classes/{id}/assignments/{assignmentId}",
+    params(
+        ("id" = Uuid, Path, description = "The class"),
+        ("assignmentId" = Uuid, Path, description = "An assignment of the class"),
+    ),
+    responses(
+        (status = 204, description = "Deleted; sets students made for it stay theirs"),
+        (status = 401, body = ErrorBody),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    )
+)]
+pub(crate) async fn delete(
+    state: State<AppState>,
+    Extension(id): Extension<RequestId>,
+    actor: TeacherActor,
+    Path((class_id, assignment_id)): Path<(Uuid, Uuid)>,
+) -> Response {
+    match state
+        .classes
+        .delete_assignment(actor.0.user_id, class_id, assignment_id)
+        .await
+    {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(err) => store_errors::into_response(err, &id.0),
     }
 }

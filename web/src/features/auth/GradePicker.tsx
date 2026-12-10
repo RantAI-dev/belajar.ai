@@ -6,17 +6,19 @@ export function GradePicker({
   value,
   onChange,
   error,
+  legend = "Kamu kelas berapa?",
 }: {
   readonly value: Grade | null;
   readonly onChange: (grade: Grade) => void;
   readonly error?: string;
+  readonly legend?: string;
 }) {
   return (
     <fieldset
       className="m-0 flex flex-col gap-3 border-0 p-0"
       aria-describedby={error !== undefined ? "grade-error" : undefined}
     >
-      <legend className="mb-1 text-[15px] font-extrabold text-ink-muted">Kamu kelas berapa?</legend>
+      <legend className="mb-1 text-[15px] font-extrabold text-ink-muted">{legend}</legend>
       {GRADE_GROUPS.map((group) => (
         <div key={group.level} className="flex flex-col gap-2">
           <span className="text-[14px] font-extrabold text-ink-muted">{group.label}</span>

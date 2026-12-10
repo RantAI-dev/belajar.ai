@@ -9,6 +9,8 @@ export type LoginValues = { readonly username: string; readonly password: string
 export type LoginScreenProps = {
   readonly onSubmit: (values: LoginValues) => void;
   readonly registerHref: string;
+  /** The teacher sign-up page, for teachers an admin invited. */
+  readonly teacherSignupHref?: string;
   readonly submitting?: boolean;
   /** A message for the whole form, e.g. wrong username or password. */
   readonly error?: string;
@@ -21,6 +23,7 @@ export type LoginScreenProps = {
 export function LoginScreen({
   onSubmit,
   registerHref,
+  teacherSignupHref,
   submitting = false,
   error,
   outcome,
@@ -84,6 +87,17 @@ export function LoginScreen({
           Daftar
         </AppLink>
       </p>
+      {teacherSignupHref !== undefined && (
+        <p className="m-0 -mt-2 text-center text-[15px] font-semibold text-ink-muted">
+          Guru dengan kode undangan?{" "}
+          <AppLink
+            href={teacherSignupHref}
+            className="inline-flex min-h-11 items-center font-extrabold underline-offset-4 hover:underline"
+          >
+            Daftar sebagai guru
+          </AppLink>
+        </p>
+      )}
     </AuthFrame>
   );
 }

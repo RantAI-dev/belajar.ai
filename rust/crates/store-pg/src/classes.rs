@@ -421,6 +421,94 @@ impl ClassStore for Db {
         assignment_of(&row)
     }
 
+    async fn update_assignment(
+        &self,
+        teacher: Uuid,
+        class: Uuid,
+        assignment: Uuid,
+        changed: &NewAssignment<'_>,
+        now: DateTime<Utc>,
+    ) -> Result<Assignment, StoreError> {
+        load_class(&self.pool, teacher, class).await?;
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        // Locks the row, so a set made for it in the meantime waits and sees the new fields.
+        let current: Option<(String, Option<String>, String, String, i16)> = sqlx::query_as(
+            "SELECT subject_id, chapter_id, topic, practice_type, total_questions \
+             FROM assignments WHERE id = $1 AND class_id = $2 FOR UPDATE",
+        )
+        .bind(assignment)
+        .bind(class)
+        .fetch_optional(tx.as_mut())
+        .await
+        .map_err(internal)?;
+        let Some((subject_id, chapter_id, topic, practice_type, total)) = current else {
+            return Err(StoreError::NotFound);
+        };
+        let content_changed = subject_id != changed.subject_id
+            || chapter_id.as_deref() != changed.chapter_id
+            || topic != changed.topic
+            || practice_type != practice_type_name(changed.practice_type)
+            || i32::from(total) != i32::from(changed.total_questions);
+        if content_changed {
+            // A started set was made from the old fields: changing them would grade students
+            // against an assignment they never saw.
+            let started: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM practice_sets WHERE assignment_id = $1)",
+            )
+            .bind(assignment)
+            .fetch_one(tx.as_mut())
+            .await
+            .map_err(internal)?;
+            if started {
+                return Err(StoreError::Conflict);
+            }
+        }
+        sqlx::query(
+            "UPDATE assignments SET title = $2, subject_id = $3, chapter_id = $4, topic = $5, \
+                 practice_type = $6, total_questions = $7, due_at = $8, updated_at = $9 \
+             WHERE id = $1",
+        )
+        .bind(assignment)
+        .bind(changed.title)
+        .bind(changed.subject_id)
+        .bind(changed.chapter_id)
+        .bind(changed.topic)
+        .bind(practice_type_name(changed.practice_type))
+        .bind(i16::try_from(changed.total_questions).unwrap_or(i16::MAX))
+        .bind(changed.due_at)
+        .bind(now)
+        .execute(tx.as_mut())
+        .await
+        .map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
+        let sql = format!("{ASSIGNMENT_SELECT} WHERE a.id = $1");
+        let row = sqlx::query(&sql)
+            .bind(assignment)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(internal)?;
+        assignment_of(&row)
+    }
+
+    async fn delete_assignment(
+        &self,
+        teacher: Uuid,
+        class: Uuid,
+        assignment: Uuid,
+    ) -> Result<(), StoreError> {
+        load_class(&self.pool, teacher, class).await?;
+        let deleted = sqlx::query("DELETE FROM assignments WHERE id = $1 AND class_id = $2")
+            .bind(assignment)
+            .bind(class)
+            .execute(&self.pool)
+            .await
+            .map_err(internal)?;
+        if deleted.rows_affected() == 0 {
+            return Err(StoreError::NotFound);
+        }
+        Ok(())
+    }
+
     async fn list_assignments(
         &self,
         teacher: Uuid,

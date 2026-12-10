@@ -8,7 +8,7 @@ import {
 import { cx } from "./cx";
 
 const CONTROL =
-  "min-h-[52px] w-full rounded-chip border-2 bg-surface px-3.5 text-[17px] font-bold text-ink placeholder:text-ink-faint placeholder:font-semibold";
+  "min-h-[52px] w-full rounded-chip border-2 bg-surface px-3.5 text-[17px] font-bold text-ink placeholder:text-ink-faint placeholder:font-semibold disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-ink-muted";
 
 type Shared = {
   readonly label: string;

@@ -35,7 +35,9 @@ pub fn routes() -> Router<AppState> {
         )
         .route(
             "/teacher/classes/{id}/assignments/{assignment_id}",
-            get(assignments::get),
+            get(assignments::get)
+                .put(assignments::replace)
+                .delete(assignments::delete),
         )
         .route("/teacher/classes/{id}/subjects", get(catalog::subjects))
         .route(

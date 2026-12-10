@@ -46,7 +46,7 @@ export function StaffLayout<K extends string>({
           </div>
           <nav
             aria-label={`Halaman ${title.toLowerCase()}`}
-            className="order-3 flex w-full gap-1 sm:order-none sm:w-auto"
+            className="order-3 -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:order-none sm:mx-0 sm:w-auto sm:overflow-visible sm:px-0"
           >
             {tabs.map((t) => (
               <AppLink
@@ -54,7 +54,7 @@ export function StaffLayout<K extends string>({
                 href={t.href}
                 aria-current={t.key === current ? "page" : undefined}
                 className={cx(
-                  "inline-flex min-h-11 items-center rounded-chip px-4 text-[16px] font-extrabold",
+                  "inline-flex min-h-11 shrink-0 items-center rounded-chip px-3.5 text-[16px] font-extrabold whitespace-nowrap sm:px-4",
                   t.key === current
                     ? "bg-primary-soft text-primary-ink"
                     : "text-ink-muted hover:bg-surface-alt hover:text-ink",
