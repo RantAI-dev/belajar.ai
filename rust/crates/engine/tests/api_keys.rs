@@ -199,7 +199,10 @@ async fn a_stored_key_authenticates_with_its_grade_and_capability(pool: PgPool) 
 
 #[sqlx::test(migrations = "./migrations")]
 async fn a_revoked_key_stops_working_within_the_cache_window(pool: PgPool) {
-    let app = app_with_store(pool.clone(), &[], Some(ADMIN), TEST_TTL);
+    // Longer than TEST_TTL: the revoke and the second request must both land inside the window,
+    // and 100 ms was too short on a busy machine running the whole gate.
+    let window = Duration::from_secs(1);
+    let app = app_with_store(pool.clone(), &[], Some(ADMIN), window);
     create_tenant(&app, "sekolah-a").await;
     let created = create_key(&app, "sekolah-a", 8, "ask").await;
     let plaintext = plaintext_of(&created);
@@ -222,7 +225,7 @@ async fn a_revoked_key_stops_working_within_the_cache_window(pool: PgPool) {
         key_is_accepted(&app, &plaintext).await,
         "still inside the cache window"
     );
-    tokio::time::sleep(TEST_TTL * 3).await;
+    tokio::time::sleep(window + Duration::from_millis(300)).await;
     let reply = send(
         &app,
         request(Method::GET, "/api/v1/mapel", Some(&plaintext), None),
