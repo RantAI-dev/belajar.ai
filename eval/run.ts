@@ -484,7 +484,8 @@ async function main(): Promise<number> {
   const endedAt = new Date().toISOString();
   const manifest = makeManifest({
     runner,
-    gitCommit: gitCommit(join(import.meta.dir, "..")),
+    // A deployed copy of the harness is no git checkout: the worker passes the deployed commit.
+    gitCommit: process.env.EVAL_GIT_COMMIT || gitCommit(join(import.meta.dir, "..")),
     startedAt,
     endedAt,
     args: argv,

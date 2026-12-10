@@ -3,7 +3,7 @@
 // one at a time) and reports the result to the server. Run it as a long-lived service:
 //
 //   BELAJAR_EVAL_WORKER_TOKEN=... bun eval/worker.ts --server http://127.0.0.1:8080 \
-//     --env-file ~/.config/belajar-pilot/pilot-upstream.env
+//     --env-file ~/.config/belajar-pilot/pilot-upstream.env [--commit-file ~/belajar-pilot-run/COMMIT]
 //
 // The token comes only from the environment, so it never shows in a process list.
 import { readFileSync } from "node:fs";
@@ -14,11 +14,18 @@ import { type ClaimedRun, type FinishBody, finishBody, parseClaim, runnerArgs } 
 const POLL_MS = 5000;
 const REPORT_ATTEMPTS = 5;
 
-type Options = { readonly server: string; readonly envFile: string; readonly token: string };
+type Options = {
+  readonly server: string;
+  readonly envFile: string;
+  readonly token: string;
+  /** A file holding the deployed commit, read before each run; for a copy that is no checkout. */
+  readonly commitFile?: string;
+};
 
 function parseOptions(argv: readonly string[]): Options | string {
   let server: string | undefined;
   let envFile: string | undefined;
+  let commitFile: string | undefined;
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = argv[i + 1];
@@ -28,6 +35,9 @@ function parseOptions(argv: readonly string[]): Options | string {
     } else if (flag === "--env-file" && value !== undefined) {
       envFile = value;
       i += 1;
+    } else if (flag === "--commit-file" && value !== undefined) {
+      commitFile = value;
+      i += 1;
     } else {
       return `unknown or incomplete argument: ${flag ?? ""}`;
     }
@@ -36,7 +46,7 @@ function parseOptions(argv: readonly string[]): Options | string {
   if (server === undefined) return "--server <url of belajar-server> is required";
   if (envFile === undefined) return "--env-file <engine env file> is required";
   if (token.length === 0) return "BELAJAR_EVAL_WORKER_TOKEN is not set";
-  return { server, envFile, token };
+  return { server, envFile, token, ...(commitFile === undefined ? {} : { commitFile }) };
 }
 
 function headers(opts: Options): Record<string, string> {
@@ -55,6 +65,14 @@ async function claim(opts: Options): Promise<ClaimedRun | undefined> {
   return run;
 }
 
+function readText(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
 function readJson(path: string): unknown {
   try {
     return JSON.parse(readFileSync(path, "utf8"));
@@ -65,9 +83,12 @@ function readJson(path: string): unknown {
 
 async function execute(opts: Options, run: ClaimedRun): Promise<FinishBody> {
   const outDir = defaultRunDir(join(import.meta.dir, "runs"), `${run.kind}-ui`, new Date());
+  const commit = opts.commitFile === undefined ? "" : (readText(opts.commitFile) ?? "").trim();
+  // The token stays out of the runner's environment: it only needs the engine's env file.
+  const { BELAJAR_EVAL_WORKER_TOKEN: _token, ...env } = process.env;
   const proc = Bun.spawn(
     ["bun", join(import.meta.dir, "run.ts"), ...runnerArgs(run.kind, opts.envFile, outDir)],
-    { stdout: "inherit", stderr: "inherit" },
+    { stdout: "inherit", stderr: "inherit", env: { ...env, EVAL_GIT_COMMIT: commit } },
   );
   const exitCode = await proc.exited;
   return finishBody(readJson(join(outDir, "manifest.json")), readJson(join(outDir, "report.json")), exitCode);
