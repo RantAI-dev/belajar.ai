@@ -21,6 +21,8 @@ pub enum ErrorCode {
     GoogleDisabled,
     PasswordChangeRequired,
     EngineAccessDisabled,
+    EvalDisabled,
+    EvalRunActive,
 }
 
 #[rustfmt::skip]
@@ -43,6 +45,8 @@ impl ErrorCode {
         ErrorCode::GoogleDisabled,
         ErrorCode::PasswordChangeRequired,
         ErrorCode::EngineAccessDisabled,
+        ErrorCode::EvalDisabled,
+        ErrorCode::EvalRunActive,
     ];
 
     /// The string sent to clients.
@@ -65,6 +69,8 @@ impl ErrorCode {
             Self::GoogleDisabled => "google_disabled",
             Self::PasswordChangeRequired => "password_change_required",
             Self::EngineAccessDisabled => "engine_access_disabled",
+            Self::EvalDisabled => "eval_disabled",
+            Self::EvalRunActive => "eval_run_active",
         }
     }
 
@@ -89,6 +95,8 @@ impl ErrorCode {
             Self::GoogleDisabled => 404,
             Self::PasswordChangeRequired => 403,
             Self::EngineAccessDisabled => 404,
+            Self::EvalDisabled => 404,
+            Self::EvalRunActive => 409,
         }
     }
 
@@ -113,6 +121,8 @@ impl ErrorCode {
             Self::GoogleDisabled => "Sign-in with Google is not set up on this server.",
             Self::PasswordChangeRequired => "The password must be changed before this can be used.",
             Self::EngineAccessDisabled => "Engine access is not set up on this server.",
+            Self::EvalDisabled => "Eval runs are not set up on this server.",
+            Self::EvalRunActive => "An eval run is already queued or running.",
         }
     }
 }

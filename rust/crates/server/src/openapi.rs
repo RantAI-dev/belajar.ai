@@ -16,10 +16,17 @@ use crate::routes::admin::dto::{
     AdminUserDto, AdminUserListDto, AuditEntryDto, AuditListDto, CodePurposeDto, CreateUserRequest,
     CreatedUserDto, IssuedCodeDto, ListAuditQuery, ListUsersQuery, PatchUserRequest,
 };
+use crate::routes::admin::eval as eval_routes;
+use crate::routes::admin::eval_dto::{
+    ClaimedEvalRunDto, EvalCaseDto, EvalCaseStatusDto, EvalCheckDto, EvalCountsDto, EvalKindDto,
+    EvalReviewDto, EvalRunDetailDto, EvalRunDto, EvalRunListDto, EvalRunStatusDto,
+    FinishEvalRunRequest, QueueEvalRunRequest, ReviewCaseRequest, ReviewVerdictDto, WorkerCaseDto,
+};
 use crate::routes::admin::users as admin_users;
 use crate::routes::auth::{
     LoginRequest, LogoutRequest, PasswordChangeRequest, RegisterRequest, StudentDto,
 };
+use crate::routes::eval_worker;
 use crate::routes::google_auth::GoogleSignInDto;
 use crate::routes::google_signup::{CompleteGoogleSignupRequest, PendingGoogleSignupDto};
 use crate::routes::health::Health as V1Health;
@@ -87,6 +94,13 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         access_routes::list_keys,
         access_routes::create_key,
         access_routes::revoke_key,
+        eval_routes::list_runs,
+        eval_routes::queue_run,
+        eval_routes::get_run,
+        eval_routes::review_case,
+        eval_routes::clear_review,
+        eval_worker::claim,
+        eval_worker::finish,
         google_auth::google_status,
         google_auth::google_start,
         google_auth::google_callback,
@@ -156,6 +170,22 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
             CreateTenantRequest,
             CreateEngineKeyRequest,
             ListEngineKeysQuery,
+            EvalKindDto,
+            EvalRunStatusDto,
+            EvalCaseStatusDto,
+            ReviewVerdictDto,
+            EvalCountsDto,
+            EvalRunDto,
+            EvalRunListDto,
+            EvalCheckDto,
+            EvalReviewDto,
+            EvalCaseDto,
+            EvalRunDetailDto,
+            QueueEvalRunRequest,
+            ReviewCaseRequest,
+            WorkerCaseDto,
+            FinishEvalRunRequest,
+            ClaimedEvalRunDto,
             GoogleSignInDto,
             PendingGoogleSignupDto,
             CompleteGoogleSignupRequest,

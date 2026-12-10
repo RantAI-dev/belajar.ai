@@ -115,7 +115,7 @@ fn audit_detail(changes: &UserChanges) -> Value {
     Value::Object(detail)
 }
 
-async fn write_audit<'e, E>(
+pub(crate) async fn write_audit<'e, E>(
     executor: E,
     actor: Uuid,
     action: &str,

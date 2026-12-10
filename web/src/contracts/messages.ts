@@ -152,6 +152,16 @@ export const accessMessage = (problem: ApiProblem): FormMessage =>
     not_found: "Tenant ini tidak ditemukan di engine. Muat ulang halaman.",
   });
 
+/** Starting an eval run, or marking one of its cases, from the QA page. */
+export const evalMessage = (problem: ApiProblem): string => {
+  if (problem.code === "eval_run_active")
+    return "Masih ada run yang berjalan. Tunggu sampai selesai.";
+  if (problem.code === "eval_disabled") return "Worker eval belum dipasang di server ini.";
+  if (problem.code === "not_found")
+    return "Run atau kasus ini sudah tidak ada. Muat ulang halaman.";
+  return generalMessage(problem);
+};
+
 /** Changing an account, or handing out a code, from the admin pages. */
 export const adminChangeMessage = (problem: ApiProblem): FormMessage =>
   formMessage(problem, {

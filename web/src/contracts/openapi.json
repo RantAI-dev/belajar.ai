@@ -487,6 +487,361 @@
         }
       }
     },
+    "/v1/admin/eval/runs": {
+      "get": {
+        "tags": ["eval_routes"],
+        "operationId": "admin_list_eval_runs",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size; default 20, at most 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["eval_routes"],
+        "operationId": "admin_queue_eval_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueEvalRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "eval_disabled: no eval worker on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "eval_run_active: a run is already queued or running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/eval/runs/{id}": {
+      "get": {
+        "tags": ["eval_routes"],
+        "operationId": "admin_get_eval_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The run",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/eval/runs/{id}/cases/{caseId}/review": {
+      "put": {
+        "tags": ["eval_routes"],
+        "operationId": "admin_review_eval_case",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The run",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "caseId",
+            "in": "path",
+            "description": "The golden case id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["eval_routes"],
+        "operationId": "admin_clear_eval_review",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The run",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "caseId",
+            "in": "path",
+            "description": "The golden case id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The review is gone, or there was none"
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/users": {
       "get": {
         "tags": ["admin_users"],
@@ -1635,6 +1990,127 @@
           },
           "504": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/eval/worker/claim": {
+      "post": {
+        "tags": ["eval_worker"],
+        "operationId": "eval_worker_claim",
+        "responses": {
+          "200": {
+            "description": "The oldest queued run, now running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimedEvalRunDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Nothing is queued"
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "eval_disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/eval/worker/runs/{id}": {
+      "put": {
+        "tags": ["eval_worker"],
+        "operationId": "eval_worker_finish",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The claimed run",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishEvalRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The run is not running any more",
             "content": {
               "application/json": {
                 "schema": {
@@ -3421,6 +3897,19 @@
           }
         }
       },
+      "ClaimedEvalRunDto": {
+        "type": "object",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EvalKindDto"
+          }
+        }
+      },
       "CodePurposeDto": {
         "type": "string",
         "enum": ["activate", "reset"]
@@ -3814,6 +4303,232 @@
           }
         }
       },
+      "EvalCaseDto": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "capability",
+          "category",
+          "grade",
+          "status",
+          "elapsedMs",
+          "preview",
+          "checks"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvalCheckDto"
+            }
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "preview": {
+            "type": "string",
+            "description": "The start of the answer the engine gave."
+          },
+          "previousStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvalCaseStatusDto",
+                "description": "The same case in the previous finished run of the same kind; `null` when it was not there."
+              }
+            ]
+          },
+          "reason": {
+            "type": ["string", "null"]
+          },
+          "review": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvalReviewDto"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvalCaseStatusDto"
+          }
+        }
+      },
+      "EvalCaseStatusDto": {
+        "type": "string",
+        "enum": ["pass", "fail", "infra"]
+      },
+      "EvalCheckDto": {
+        "type": "object",
+        "required": ["name", "passed", "detail"],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvalCountsDto": {
+        "type": "object",
+        "required": ["total", "pass", "fail", "infra"],
+        "properties": {
+          "fail": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "infra": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pass": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "EvalKindDto": {
+        "type": "string",
+        "enum": ["smoke", "golden"]
+      },
+      "EvalReviewDto": {
+        "type": "object",
+        "required": ["verdict", "note", "reviewedAt"],
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewer": {
+            "type": ["string", "null"]
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/ReviewVerdictDto"
+          }
+        }
+      },
+      "EvalRunDetailDto": {
+        "type": "object",
+        "required": ["run", "cases"],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvalCaseDto"
+            }
+          },
+          "run": {
+            "$ref": "#/components/schemas/EvalRunDto"
+          }
+        }
+      },
+      "EvalRunDto": {
+        "type": "object",
+        "required": ["id", "kind", "status", "createdAt", "counts", "timedOut"],
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/EvalCountsDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "engineHost": {
+            "type": ["string", "null"]
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "A machine reason when the run could not finish, such as `worker_lost`."
+          },
+          "gitCommit": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EvalKindDto"
+          },
+          "requestedBy": {
+            "type": ["string", "null"],
+            "description": "The username of who queued it, while that account exists."
+          },
+          "startedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvalRunStatusDto"
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EvalRunListDto": {
+        "type": "object",
+        "required": ["data", "canRun"],
+        "properties": {
+          "canRun": {
+            "type": "boolean",
+            "description": "Whether this server can queue a run (an eval worker token is set)."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvalRunDto"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "EvalRunStatusDto": {
+        "type": "string",
+        "enum": ["queued", "running", "done", "failed"]
+      },
       "ExplorerLevelDto": {
         "type": "object",
         "description": "Explorer level progression driven by lifetime earned stars.",
@@ -3894,6 +4609,36 @@
             "type": "string"
           }
         }
+      },
+      "FinishEvalRunRequest": {
+        "type": "object",
+        "description": "The end of a run, from the worker.",
+        "required": ["succeeded", "cases"],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerCaseDto"
+            }
+          },
+          "engineHost": {
+            "type": ["string", "null"]
+          },
+          "error": {
+            "type": ["string", "null"]
+          },
+          "gitCommit": {
+            "type": ["string", "null"]
+          },
+          "succeeded": {
+            "type": "boolean",
+            "description": "`false` when the harness could not run (bad config, crash); `error` then says why."
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "GeneratePracticeRequest": {
         "type": "object",
@@ -4727,6 +5472,16 @@
         "description": "One question's kind as the client sees it. A story/scenario may accompany either kind.",
         "enum": ["single", "multiple"]
       },
+      "QueueEvalRunRequest": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EvalKindDto"
+          }
+        },
+        "additionalProperties": false
+      },
       "Ready": {
         "type": "object",
         "required": ["status"],
@@ -4886,6 +5641,23 @@
             ]
           }
         }
+      },
+      "ReviewCaseRequest": {
+        "type": "object",
+        "required": ["verdict"],
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/ReviewVerdictDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReviewVerdictDto": {
+        "type": "string",
+        "enum": ["check_wrong", "real_failure"]
       },
       "RewardItemDto": {
         "type": "object",
@@ -5459,6 +6231,57 @@
             "minimum": 0
           }
         }
+      },
+      "WorkerCaseDto": {
+        "type": "object",
+        "description": "One case as the worker reports it.",
+        "required": [
+          "caseId",
+          "capability",
+          "category",
+          "grade",
+          "status",
+          "elapsedMs",
+          "preview",
+          "checks"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvalCheckDto"
+            }
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "preview": {
+            "type": "string"
+          },
+          "reason": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvalCaseStatusDto"
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

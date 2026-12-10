@@ -63,6 +63,9 @@ const AUDIT_LABEL: Readonly<Record<string, string>> = {
   "engine.tenant_created": "Tenant engine dibuat",
   "engine.key_created": "Kunci API dibuat",
   "engine.key_revoked": "Kunci API dicabut",
+  "eval.run_queued": "Run eval dijalankan",
+  "eval.case_reviewed": "Kasus eval ditandai",
+  "eval.review_cleared": "Tanda kasus eval dihapus",
 };
 
 /** An audit action in words; an action this page does not know yet shows as the server names it. */

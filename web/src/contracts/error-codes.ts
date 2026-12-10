@@ -19,6 +19,8 @@ export const ERROR_CODES = {
   google_disabled: { status: 404, message: "Sign-in with Google is not set up on this server." },
   password_change_required: { status: 403, message: "The password must be changed before this can be used." },
   engine_access_disabled: { status: 404, message: "Engine access is not set up on this server." },
+  eval_disabled: { status: 404, message: "Eval runs are not set up on this server." },
+  eval_run_active: { status: 409, message: "An eval run is already queued or running." },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

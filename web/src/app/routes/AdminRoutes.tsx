@@ -1,10 +1,11 @@
 import { useCallback } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { api } from "../../contracts/client";
 import {
   accessMessage,
   adminChangeMessage,
   adminCreateMessage,
+  evalMessage,
   generalMessage,
 } from "../../contracts/messages";
 import type { ApiProblem } from "../../contracts/problem";
@@ -19,6 +20,10 @@ import {
   type AuditScreenProps,
   canManageAccess,
   canReadAudit,
+  EvalRunScreen,
+  type EvalRunScreenProps,
+  EvalRunsScreen,
+  type EvalRunsScreenProps,
   type NewAccount,
   ROLE_LABEL,
   type Role,
@@ -156,6 +161,52 @@ function AccessRoute() {
   );
 }
 
+const QA_PATH = "/admin/qa";
+
+function EvalRunsRoute() {
+  const load = useCallback<EvalRunsScreenProps["load"]>(async (cursor) => {
+    const r = await api.get("/v1/admin/eval/runs", { query: { cursor: cursor ?? undefined } });
+    return r.ok
+      ? ok({ data: r.value.data, nextCursor: r.value.nextCursor ?? null, canRun: r.value.canRun })
+      : err(generalMessage(r.error));
+  }, []);
+  const queue = useCallback<EvalRunsScreenProps["queue"]>(async (kind) => {
+    const r = await api.post("/v1/admin/eval/runs", { kind });
+    return r.ok ? ok(r.value) : err(evalMessage(r.error));
+  }, []);
+  const runHref = useCallback((id: string) => `${QA_PATH}/${id}`, []);
+  return <EvalRunsScreen load={load} queue={queue} runHref={runHref} />;
+}
+
+function EvalRunRoute() {
+  const { id = "" } = useParams();
+  const load = useCallback<EvalRunScreenProps["load"]>(async () => {
+    const r = await api.get("/v1/admin/eval/runs/{id}", { pathParams: { id } });
+    return r.ok ? ok(r.value) : err(evalMessage(r.error));
+  }, [id]);
+  const review = useCallback<EvalRunScreenProps["review"]>(
+    async (caseId, verdict, note) => {
+      const r = await api.put(
+        "/v1/admin/eval/runs/{id}/cases/{caseId}/review",
+        { verdict, note },
+        { pathParams: { id, caseId } },
+      );
+      return r.ok ? ok(r.value) : err(evalMessage(r.error));
+    },
+    [id],
+  );
+  const clearReview = useCallback<EvalRunScreenProps["clearReview"]>(
+    async (caseId) => {
+      const r = await api.delete("/v1/admin/eval/runs/{id}/cases/{caseId}/review", {
+        pathParams: { id, caseId },
+      });
+      return r.ok ? ok(null) : err(evalMessage(r.error));
+    },
+    [id],
+  );
+  return <EvalRunScreen load={load} review={review} clearReview={clearReview} backHref={QA_PATH} />;
+}
+
 /** `/admin/*`: admins and superadmins only; everyone else sees the ordinary "not found". */
 export default function AdminRoutes() {
   const { student } = useAuth();
@@ -167,9 +218,12 @@ export default function AdminRoutes() {
     ? "audit"
     : pathname.startsWith("/admin/akses")
       ? "akses"
-      : "pengguna";
+      : pathname.startsWith(QA_PATH)
+        ? "qa"
+        : "pengguna";
   const tabs = [
     { key: "pengguna" as const, label: "Pengguna", href: "/admin" },
+    { key: "qa" as const, label: "Kualitas", href: QA_PATH },
     ...(access ? [{ key: "akses" as const, label: "Akses", href: "/admin/akses" }] : []),
     ...(audit ? [{ key: "audit" as const, label: "Audit", href: "/admin/audit" }] : []),
   ];
@@ -183,6 +237,8 @@ export default function AdminRoutes() {
     >
       <Routes>
         <Route index element={<UsersRoute actorId={student.id} actorRole={student.role} />} />
+        <Route path="qa" element={<EvalRunsRoute />} />
+        <Route path="qa/:id" element={<EvalRunRoute />} />
         <Route path="audit" element={audit ? <AuditRoute /> : <Navigate to="/admin" replace />} />
         <Route path="akses" element={access ? <AccessRoute /> : <Navigate to="/admin" replace />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />

@@ -4,10 +4,12 @@
 pub(crate) mod access;
 pub(crate) mod audit;
 pub(crate) mod dto;
+pub(crate) mod eval;
+pub(crate) mod eval_dto;
 pub(crate) mod users;
 
 use axum::Router;
-use axum::routing::{get, patch, post};
+use axum::routing::{get, patch, post, put};
 
 use crate::state::AppState;
 
@@ -26,4 +28,13 @@ pub fn routes() -> Router<AppState> {
             get(access::list_keys).post(access::create_key),
         )
         .route("/admin/access/keys/{id}/revoke", post(access::revoke_key))
+        .route(
+            "/admin/eval/runs",
+            get(eval::list_runs).post(eval::queue_run),
+        )
+        .route("/admin/eval/runs/{id}", get(eval::get_run))
+        .route(
+            "/admin/eval/runs/{id}/cases/{case_id}/review",
+            put(eval::review_case).delete(eval::clear_review),
+        )
 }

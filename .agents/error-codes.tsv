@@ -31,3 +31,5 @@ timeout	504	The request took too long.
 google_disabled	404	Sign-in with Google is not set up on this server.
 password_change_required	403	The password must be changed before this can be used.
 engine_access_disabled	404	Engine access is not set up on this server.
+eval_disabled	404	Eval runs are not set up on this server.
+eval_run_active	409	An eval run is already queued or running.

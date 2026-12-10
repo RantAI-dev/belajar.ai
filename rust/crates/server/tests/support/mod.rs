@@ -46,13 +46,16 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use belajar_ports::clock::{Clock, SystemClock};
 use belajar_ports::engine_admin::EngineAdmin;
 use belajar_ports::upstream::Upstream;
-use belajar_server::config::GoogleConfig;
+use belajar_server::config::{GoogleConfig, Secret};
 use belajar_server::{Config, Deps, app, upstream_stub::UpstreamStub};
 use belajar_store_pg::Db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
+
+/// The eval worker's bearer token in every test app.
+pub const EVAL_WORKER_TOKEN: &str = "test-eval-worker-token";
 
 fn test_config() -> Config {
     Config {
@@ -64,6 +67,7 @@ fn test_config() -> Config {
         upstream_keys: None,
         upstream_timeout_ms: 60_000,
         engine_admin_key: None,
+        eval_worker_token: Some(Secret::new(EVAL_WORKER_TOKEN.to_owned())),
         google: None,
     }
 }
@@ -212,6 +216,38 @@ impl TestApp {
             Some(body.to_string()),
             cookie,
             &[],
+        )
+        .await
+    }
+
+    pub async fn put(&self, path: &str, body: Value, cookie: Option<&str>) -> TestResponse {
+        self.call(
+            Method::PUT,
+            path,
+            Some("application/json"),
+            Some(body.to_string()),
+            cookie,
+            &[],
+        )
+        .await
+    }
+
+    /// A JSON request as the eval worker: `Authorization: Bearer <token>`, no cookie.
+    pub async fn worker(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        token: &str,
+    ) -> TestResponse {
+        let auth = format!("Bearer {token}");
+        self.call(
+            method,
+            path,
+            body.as_ref().map(|_| "application/json"),
+            body.map(|b| b.to_string()),
+            None,
+            &[("authorization", auth.as_str())],
         )
         .await
     }

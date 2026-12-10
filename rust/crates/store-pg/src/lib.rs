@@ -5,6 +5,7 @@ mod accounts;
 mod activity;
 mod admin;
 mod conversations;
+mod eval;
 mod google;
 mod home;
 mod lessons;

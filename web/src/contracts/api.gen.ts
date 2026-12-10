@@ -100,6 +100,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/eval/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_eval_runs"];
+    put?: never;
+    post: operations["admin_queue_eval_run"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/eval/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_get_eval_run"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/eval/runs/{id}/cases/{caseId}/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["admin_review_eval_case"];
+    post?: never;
+    delete: operations["admin_clear_eval_review"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/admin/users": {
     parameters: {
       query?: never;
@@ -363,6 +411,38 @@ export interface paths {
     put?: never;
     /** Asks a question. The answer streams in as `text/event-stream`. */
     post: operations["post_message"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/eval/worker/claim": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["eval_worker_claim"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/eval/worker/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["eval_worker_finish"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -869,6 +949,11 @@ export interface components {
     Checks: {
       postgres: string;
     };
+    ClaimedEvalRunDto: {
+      /** Format: uuid */
+      id: string;
+      kind: components["schemas"]["EvalKindDto"];
+    };
     /** @enum {string} */
     CodePurposeDto: "activate" | "reset";
     CompleteGoogleSignupRequest: {
@@ -1013,6 +1098,80 @@ export interface components {
       message: string;
       requestId: string;
     };
+    EvalCaseDto: {
+      capability: string;
+      caseId: string;
+      category: string;
+      checks: components["schemas"]["EvalCheckDto"][];
+      /** Format: int32 */
+      elapsedMs: number;
+      /** Format: int32 */
+      grade: number;
+      /** @description The start of the answer the engine gave. */
+      preview: string;
+      previousStatus?: null | components["schemas"]["EvalCaseStatusDto"];
+      reason?: string | null;
+      review?: null | components["schemas"]["EvalReviewDto"];
+      status: components["schemas"]["EvalCaseStatusDto"];
+    };
+    /** @enum {string} */
+    EvalCaseStatusDto: "pass" | "fail" | "infra";
+    EvalCheckDto: {
+      detail: string;
+      name: string;
+      passed: boolean;
+    };
+    EvalCountsDto: {
+      /** Format: int32 */
+      fail: number;
+      /** Format: int32 */
+      infra: number;
+      /** Format: int32 */
+      pass: number;
+      /** Format: int32 */
+      total: number;
+    };
+    /** @enum {string} */
+    EvalKindDto: "smoke" | "golden";
+    EvalReviewDto: {
+      note: string;
+      /** Format: date-time */
+      reviewedAt: string;
+      reviewer?: string | null;
+      verdict: components["schemas"]["ReviewVerdictDto"];
+    };
+    EvalRunDetailDto: {
+      cases: components["schemas"]["EvalCaseDto"][];
+      run: components["schemas"]["EvalRunDto"];
+    };
+    EvalRunDto: {
+      counts: components["schemas"]["EvalCountsDto"];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      endedAt?: string | null;
+      engineHost?: string | null;
+      /** @description A machine reason when the run could not finish, such as `worker_lost`. */
+      error?: string | null;
+      gitCommit?: string | null;
+      /** Format: uuid */
+      id: string;
+      kind: components["schemas"]["EvalKindDto"];
+      /** @description The username of who queued it, while that account exists. */
+      requestedBy?: string | null;
+      /** Format: date-time */
+      startedAt?: string | null;
+      status: components["schemas"]["EvalRunStatusDto"];
+      timedOut: boolean;
+    };
+    EvalRunListDto: {
+      /** @description Whether this server can queue a run (an eval worker token is set). */
+      canRun: boolean;
+      data: components["schemas"]["EvalRunDto"][];
+      nextCursor?: string | null;
+    };
+    /** @enum {string} */
+    EvalRunStatusDto: "queued" | "running" | "done" | "failed";
     /** @description Explorer level progression driven by lifetime earned stars. */
     ExplorerLevelDto: {
       /** Format: int32 */
@@ -1043,6 +1202,16 @@ export interface components {
       /** @description A JSON Pointer into the body (`/items/0/quantity`), or the name of a query or path parameter. */
       field: string;
       message: string;
+    };
+    /** @description The end of a run, from the worker. */
+    FinishEvalRunRequest: {
+      cases: components["schemas"]["WorkerCaseDto"][];
+      engineHost?: string | null;
+      error?: string | null;
+      gitCommit?: string | null;
+      /** @description `false` when the harness could not run (bad config, crash); `error` then says why. */
+      succeeded: boolean;
+      timedOut?: boolean;
     };
     GeneratePracticeRequest: {
       /** @description Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval. */
@@ -1359,6 +1528,9 @@ export interface components {
      * @enum {string}
      */
     QuestionKindDto: "single" | "multiple";
+    QueueEvalRunRequest: {
+      kind: components["schemas"]["EvalKindDto"];
+    };
     Ready: {
       checks?: null | components["schemas"]["Checks"];
       status: string;
@@ -1417,6 +1589,12 @@ export interface components {
       selected: string[];
       source?: null | components["schemas"]["SourceDto"];
     };
+    ReviewCaseRequest: {
+      note?: string;
+      verdict: components["schemas"]["ReviewVerdictDto"];
+    };
+    /** @enum {string} */
+    ReviewVerdictDto: "check_wrong" | "real_failure";
     /** @description One item in the mascot wardrobe & streak shield catalog, with the student's ownership state. */
     RewardItemDto: {
       /** Format: int32 */
@@ -1647,6 +1825,20 @@ export interface components {
       daysActive: number;
       /** Format: int32 */
       targetDays: number;
+    };
+    /** @description One case as the worker reports it. */
+    WorkerCaseDto: {
+      capability: string;
+      caseId: string;
+      category: string;
+      checks: components["schemas"]["EvalCheckDto"][];
+      /** Format: int32 */
+      elapsedMs: number;
+      /** Format: int32 */
+      grade: number;
+      preview: string;
+      reason?: string | null;
+      status: components["schemas"]["EvalCaseStatusDto"];
     };
   };
   responses: never;
@@ -2037,6 +2229,272 @@ export interface operations {
       };
       /** @description Only a superadmin reads the audit trail */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_eval_runs: {
+    parameters: {
+      query?: {
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 20, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_queue_eval_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QueueEvalRunRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description eval_disabled: no eval worker on this server */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description eval_run_active: a run is already queued or running */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_get_eval_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The run */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunDetailDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_review_eval_case: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The run */
+        id: string;
+        /** @description The golden case id */
+        caseId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewCaseRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalReviewDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_clear_eval_review: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The run */
+        id: string;
+        /** @description The golden case id */
+        caseId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The review is gone, or there was none */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -2935,6 +3393,109 @@ export interface operations {
         };
       };
       504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  eval_worker_claim: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The oldest queued run, now running */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClaimedEvalRunDto"];
+        };
+      };
+      /** @description Nothing is queued */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description eval_disabled */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  eval_worker_finish: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The claimed run */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FinishEvalRunRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The run is not running any more */
+      409: {
         headers: {
           [name: string]: unknown;
         };

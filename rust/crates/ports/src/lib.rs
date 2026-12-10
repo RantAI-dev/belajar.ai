@@ -7,6 +7,7 @@ pub mod admin;
 pub mod clock;
 pub mod conversations;
 pub mod engine_admin;
+pub mod eval;
 pub mod google;
 pub mod home;
 pub mod lessons;
@@ -28,6 +29,10 @@ pub use conversations::{
 };
 pub use engine_admin::{
     EngineAdmin, EngineAdminError, EngineKey, IssuedEngineKey, KeyPage, NewEngineKey, Tenant,
+};
+pub use eval::{
+    EvalCase, EvalCaseStatus, EvalCheck, EvalCounts, EvalKind, EvalOutcome, EvalReview, EvalRun,
+    EvalRunStatus, EvalStore, NewEvalCase, ReviewVerdict,
 };
 pub use google::{GoogleAttempt, GoogleSignInStore, NewGoogleStudent, PendingGoogleSignup};
 pub use home::{ContinueItem, HomeData, HomeStore, MissionCounts, MissionKind};

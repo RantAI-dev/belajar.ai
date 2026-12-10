@@ -1,6 +1,7 @@
 pub(crate) mod activation;
 pub(crate) mod admin;
 pub(crate) mod auth;
+pub(crate) mod eval_worker;
 pub(crate) mod google_auth;
 pub(crate) mod google_signup;
 pub(crate) mod health;
@@ -73,6 +74,7 @@ pub fn v1() -> Router<AppState> {
         .merge(activation::routes())
         .merge(setup::routes())
         .merge(admin::routes())
+        .merge(eval_worker::routes())
         .merge(google_auth::routes())
         .merge(practice::routes())
         .merge(rewards::routes())

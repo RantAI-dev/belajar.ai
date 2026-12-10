@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppLink, ArrowLeftIcon, cx, LogoMark } from "../../ui";
 
-export type AdminTab = "pengguna" | "audit" | "akses";
+export type AdminTab = "pengguna" | "qa" | "audit" | "akses";
 
 export type AdminLayoutProps = {
   readonly current: AdminTab;
