@@ -10,22 +10,33 @@ export type Mission = {
   readonly href: string;
 };
 
+export type SweepBonus = {
+  readonly completed: boolean;
+  readonly stars: number;
+};
+
 /** "Misi hari ini": a short list of today's goals with the stars each one earns. */
 export function MissionCard({
   title = "Misi hari ini",
   missions,
+  sweepBonus,
 }: {
   readonly title?: string;
   readonly missions: readonly Mission[];
+  readonly sweepBonus?: SweepBonus;
 }) {
   const done = missions.filter((m) => m.done).length;
   return (
-    <Card as="section" aria-labelledby="misi-title" className="flex min-w-0 flex-col gap-3.5">
+    <Card
+      as="section"
+      aria-labelledby="misi-title"
+      className="flex h-full min-w-0 flex-col gap-3.5"
+    >
       <div className="flex items-center justify-between gap-2.5">
         <h2 id="misi-title" className="m-0 font-display text-[22px] font-semibold">
           {title}
         </h2>
-        <span className="text-[15px] font-extrabold text-primary-ink">
+        <span className="inline-flex min-h-7 items-center rounded-full bg-primary-soft px-3 text-[14px] font-extrabold text-primary-ink">
           {done}/{missions.length} selesai
         </span>
       </div>
@@ -54,6 +65,25 @@ export function MissionCard({
           </li>
         ))}
       </ul>
+      {sweepBonus !== undefined && missions.length > 0 && (
+        <div
+          className={`mt-auto flex items-center justify-between gap-3 rounded-[16px] border-2 px-3.5 py-2.5 text-[14px] font-extrabold ${
+            sweepBonus.completed
+              ? "border-success bg-success-soft text-success-ink"
+              : "border-warm-line bg-warm text-warm-ink"
+          }`}
+        >
+          <span>
+            {sweepBonus.completed
+              ? "Sapu bersih selesai! Bonus harian sudah masuk."
+              : "Sapu bersih semua misi hari ini untuk bonus ekstra"}
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-star-ink">
+            <StarIcon size={16} />+{sweepBonus.stars}
+            <span className="sr-only"> bintang bonus</span>
+          </span>
+        </div>
+      )}
     </Card>
   );
 }

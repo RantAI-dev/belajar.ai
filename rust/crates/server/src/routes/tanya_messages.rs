@@ -40,6 +40,7 @@ use crate::RequestId;
 use crate::api_error::{ApiError, ErrorBody};
 use crate::current_student::CurrentStudent;
 use crate::error_codes::ErrorCode;
+use crate::routes::subject_catalog;
 use crate::state::AppState;
 use crate::store_errors;
 use crate::upstream_errors;
@@ -93,8 +94,10 @@ fn profile_system_message(profile: &StudentAccount, conversation: &Conversation)
         "Kamu adalah guru pendamping untuk {}, siswa kelas {grade}.",
         profile.nickname
     );
-    match conversation.subject_id.as_deref().and_then(subject::by_id) {
-        Some(subject) => text.push_str(&format!(" Mapel: {}.", subject.name)),
+    match conversation.subject_id.as_deref() {
+        Some(subject_id) => {
+            text.push_str(&format!(" Mapel: {}.", subject::display_name(subject_id)));
+        }
         None => text.push_str(" Mapel: semua mapel."),
     }
     if conversation.mode == ConversationMode::Learn {
@@ -139,7 +142,8 @@ fn chat_messages(
     messages
 }
 
-/// The `mapel` the upstream retrieves from: the subject's own upstream name, or all of them.
+/// The `mapel` the upstream retrieves from: the curated subject's name when known, else `None`
+/// (callers resolve dynamic SD/SMA/SMK subjects via `subject_catalog`).
 fn mapel_of(conversation: &Conversation) -> Option<String> {
     conversation
         .subject_id
@@ -371,11 +375,29 @@ pub(crate) async fn post_message(
         Ok(message) => message,
         Err(err) => return store_errors::into_response(err, &id.0),
     };
+    let mapel = match mapel_of(&conversation) {
+        Some(name) => Some(name),
+        None => match conversation.subject_id.as_deref() {
+            Some(subject_id) => match subject_catalog::resolve_subject(
+                state.upstream.as_ref(),
+                profile.grade,
+                subject_id,
+            )
+            .await
+            {
+                Ok(Some(resolved)) => Some(resolved.mapel),
+                Ok(None) => Some(subject::display_name(subject_id)),
+                Err(err) => return upstream_errors::into_response(&err, &id.0),
+            },
+            None => None,
+        },
+    };
     let request = ChatRequest {
         grade: profile.grade,
         assistant: assistant_for(conversation.mode),
         messages: chat_messages(&profile, &conversation, &history, content),
-        mapel: mapel_of(&conversation),
+        mapel,
+        chapter: conversation.chapter_id.clone(),
     };
     let inner = match state.upstream.chat(request).await {
         Ok(inner) => inner,
@@ -483,6 +505,10 @@ mod tests {
             nickname: "budi".into(),
             grade: Grade::new(grade).unwrap(),
             theme: belajar_core::theme::ThemePreference::System,
+            email: None,
+            role: belajar_core::roles::Role::Student,
+            status: belajar_core::roles::AccountStatus::Active,
+            must_change_password: false,
             created_at: Utc.with_ymd_and_hms(2026, 11, 19, 8, 30, 0).unwrap(),
         }
     }

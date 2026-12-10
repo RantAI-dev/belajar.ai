@@ -186,7 +186,43 @@ pub(crate) async fn generate_practice(
 pub(crate) struct GradeIn {
     practice: Value,
     #[serde(default)]
-    answers: Vec<AnswerIn>,
+    answers: GradeAnswersIn,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GradeAnswersIn {
+    Map(HashMap<String, AnswerSelectionIn>),
+    List(Vec<AnswerIn>),
+}
+
+impl Default for GradeAnswersIn {
+    fn default() -> Self {
+        Self::Map(HashMap::new())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AnswerSelectionIn {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl AnswerSelectionIn {
+    fn into_vec(self) -> Vec<String> {
+        match self {
+            Self::One(s) => {
+                let t = s.trim();
+                if t.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![t.to_owned()]
+                }
+            }
+            Self::Many(v) => v,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -203,9 +239,18 @@ struct PracticeKey {
 
 #[derive(Deserialize)]
 struct QuestionKey {
+    #[serde(alias = "question_id")]
     id: String,
-    #[serde(default)]
-    answer: Vec<String>,
+    #[serde(default, alias = "answer_key")]
+    answer: AnswerSelectionIn,
+    #[serde(default, alias = "pembahasan")]
+    explanation: String,
+}
+
+impl Default for AnswerSelectionIn {
+    fn default() -> Self {
+        Self::Many(Vec::new())
+    }
 }
 
 pub(crate) async fn grade_practice(Json(request): Json<GradeIn>) -> Response {
@@ -220,29 +265,56 @@ pub(crate) async fn grade_practice(Json(request): Json<GradeIn>) -> Response {
             );
         }
     };
-    let answers: HashMap<String, Vec<String>> = key
+    let submitted: Vec<(String, Vec<String>)> = match request.answers {
+        GradeAnswersIn::Map(map) => map
+            .into_iter()
+            .map(|(qid, sel)| (qid, sel.into_vec()))
+            .collect(),
+        GradeAnswersIn::List(list) => list
+            .into_iter()
+            .map(|a| (a.question_id, a.selected))
+            .collect(),
+    };
+    let keys: HashMap<String, (Vec<String>, String)> = key
         .questions
         .into_iter()
-        .map(|question| (question.id, question.answer))
+        .map(|question| {
+            (
+                question.id,
+                (question.answer.into_vec(), question.explanation),
+            )
+        })
         .collect();
 
-    let mut results = Vec::new();
-    let mut score = 0.0;
-    for answer in &request.answers {
-        let Some(expected) = answers.get(&answer.question_id) else {
+    let mut questions = Vec::new();
+    let mut correct_count = 0usize;
+    for (question_id, selected) in &submitted {
+        let Some((expected, explanation)) = keys.get(question_id) else {
             continue; // not our question; grading it would make up an answer key
         };
-        let correct = same_set(&answer.selected, expected);
+        let correct = same_set(selected, expected);
         if correct {
-            score += 1.0;
+            correct_count += 1;
         }
-        results.push(json!({
-            "question_id": answer.question_id,
+        questions.push(json!({
+            "question_id": question_id,
+            "materi": "",
             "correct": correct,
-            "score": if correct { 1.0 } else { 0.0 },
+            "answered": !selected.is_empty(),
+            "your_answer": if selected.len() == 1 { json!(selected.first()) } else { json!(selected) },
+            "answer_key": if expected.len() == 1 { json!(expected.first()) } else { json!(expected) },
+            "pembahasan": explanation,
         }));
     }
-    Json(json!({ "results": results, "score": score })).into_response()
+    let total = questions.len().max(1);
+    let score = ((correct_count as f64 / total as f64) * 100.0).round();
+    Json(json!({
+        "questions": questions,
+        "score": score,
+        "materi": [],
+        "recommendations": [],
+    }))
+    .into_response()
 }
 
 /// Two labels picked mean the same two labels keyed, whatever the order.
@@ -269,6 +341,19 @@ pub(crate) async fn page_image(Path((document_id, page)): Path<(String, String)>
         StatusCode::OK,
         [(header::CONTENT_TYPE, "image/svg+xml")],
         svg,
+    )
+        .into_response()
+}
+
+/// A whole book (`/documents/{id}.pdf`), served as the upstream serves an original upload.
+pub(crate) async fn document_pdf(Path(file): Path<String>) -> Response {
+    let Some(document_id) = file.strip_suffix(".pdf") else {
+        return error_response(StatusCode::NOT_FOUND, "no such document", "not_found");
+    };
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/pdf")],
+        crate::pdf::render_book(document_id),
     )
         .into_response()
 }

@@ -10,7 +10,9 @@ export type Segment =
     }
   | { readonly kind: "code"; readonly lang: string; readonly code: string }
   /** `complete` is false only while a stream has not yet closed the fence. */
-  | { readonly kind: "mermaid"; readonly code: string; readonly complete: boolean };
+  | { readonly kind: "mermaid"; readonly code: string; readonly complete: boolean }
+  /** An inline book figure proxied through `/v1/widget/asset/...`. */
+  | { readonly kind: "image"; readonly alt: string; readonly src: string };
 
 export type TokenizeOptions = {
   /** The text is still arriving: an unclosed mermaid fence is a placeholder, not a code block. */
@@ -18,6 +20,7 @@ export type TokenizeOptions = {
 };
 
 const FENCE_OPEN = /^ {0,3}(`{3,})[ \t]*([A-Za-z0-9_+-]*)[ \t]*(?:\n|$)/;
+const INLINE_WIDGET_IMAGE = /^!\[([^\]\n]*)\]\((\/widget\/asset\/[^)\s]+)\)/;
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const MATH_SIGN = /[\\^_=+<>{}*/]/;
 
@@ -72,6 +75,20 @@ const tokenizeInline = (s: string, out: Segment[], base: number, ranges: Range[]
   let i = 0;
   while (i < s.length) {
     const c = s[i] ?? "";
+    if (c === "!" && s[i + 1] === "[") {
+      const img = INLINE_WIDGET_IMAGE.exec(s.slice(i));
+      if (img !== null) {
+        const alt = (img[1] ?? "").trim();
+        const assetPath = img[2] ?? "";
+        if (assetPath.startsWith("/widget/asset/") && !assetPath.includes("..")) {
+          flush();
+          out.push({ kind: "image", alt, src: `/v1${assetPath}` });
+          ranges.push([base + i, base + i + img[0].length]);
+          i += img[0].length;
+          continue;
+        }
+      }
+    }
     if (c === "\\" && s[i + 1] === "$") {
       buf += "$";
       i += 2;

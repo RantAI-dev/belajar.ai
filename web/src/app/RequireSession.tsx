@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { generalMessage } from "../contracts/messages";
 import { Button, Mascot } from "../ui";
 import { guardRedirect } from "./guard";
+import { NewPasswordGate } from "./routes/AccountRoutes";
 import { useAuth } from "./session";
 
 function FullScreen({ children }: { readonly children: ReactNode }) {
@@ -41,6 +42,8 @@ export function RequireSession() {
       </FullScreen>
     );
   }
+  // The server refuses every other route until the password changes: show only that form.
+  if (state.status === "signedIn" && state.student.mustChangePassword) return <NewPasswordGate />;
   const to = guardRedirect(location, state.status === "signedIn", {
     remember: !(state.status === "signedOut" && state.loggedOut),
   });

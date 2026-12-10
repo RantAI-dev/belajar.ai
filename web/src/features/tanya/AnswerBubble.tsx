@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  BookFigure,
   BulbIcon,
   ChatBubble,
   CITE,
@@ -8,6 +9,7 @@ import {
   PagePreview,
   RichText,
   SourceChip,
+  SourceDrawer,
 } from "../../ui";
 import { avatarFor } from "./avatar";
 import {
@@ -18,7 +20,7 @@ import {
   markedCite,
   pressCite,
 } from "./citations";
-import type { TanyaMessage } from "./types";
+import type { BookSource, TanyaMessage } from "./types";
 
 type Answer = Extract<TanyaMessage, { kind: "answer" }>;
 
@@ -31,6 +33,8 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
   const allSources = answer.allSources ?? answer.sources;
   const active = allSources.find((s) => s.id === focus.sourceId);
   const hasText = answer.parts.some((p) => p.text.length > 0);
+  // The source whose book is open in the drawer, if any.
+  const [reading, setReading] = useState<BookSource | null>(null);
   const segments = useMemo(
     () => citationSegments(answer.parts, allSources, streaming),
     [answer.parts, allSources, streaming],
@@ -46,7 +50,16 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
           label={s.label}
           ariaLabel={s.ariaLabel}
           pressed={s.sourceId === focus.sourceId}
-          onPress={() => setFocus((f) => pressCite(segments, f, s))}
+          onPress={() => {
+            const source = allSources.find((x) => x.id === s.sourceId);
+            // A pill with a book behind it opens the book; it stays pressed while the drawer is open.
+            if (source?.fileUrl !== undefined) {
+              setFocus({ sourceId: s.sourceId, citeId: s.id });
+              setReading(source);
+            } else {
+              setFocus((f) => pressCite(segments, f, s));
+            }
+          }}
         />
       );
     const isMarked = marked !== null && s.sentenceOf.includes(marked);
@@ -66,6 +79,18 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
       </span>
     );
   };
+  // The pictures the answer cites, deduplicated by URL and capped at 2 so bubbles stay readable.
+  const figures = (() => {
+    const seen = new Set<string>();
+    const out: Array<BookSource & { readonly figure: NonNullable<BookSource["figure"]> }> = [];
+    for (const s of answer.sources) {
+      if (s.figure === undefined || seen.has(s.figure.url)) continue;
+      seen.add(s.figure.url);
+      out.push({ ...s, figure: s.figure });
+      if (out.length >= 2) break;
+    }
+    return out;
+  })();
   const keyOf = (s: CitationSegment, i: number) => `${i}:${s.kind === "text" ? s.text : s.id}`;
   return (
     <ChatBubble from="mascot" avatar={avatarFor(answer)} streaming={streaming}>
@@ -85,6 +110,16 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
               ),
             )}
           </p>
+          {!streaming &&
+            figures.map((s) => (
+              <BookFigure
+                key={s.id}
+                src={s.figure.url}
+                caption={s.figure.caption}
+                from={`${s.book}${s.page === undefined ? "" : ` · hal. ${s.page}`}`}
+                {...(s.fileUrl !== undefined ? { onOpen: () => setReading(s) } : {})}
+              />
+            ))}
           {!streaming && answer.example !== undefined && (
             <div className="flex items-center gap-3 rounded-[16px] bg-warm px-3.5 py-3">
               <BulbIcon className="shrink-0" />
@@ -109,16 +144,32 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
               {active !== undefined && (
                 <PagePreview
                   title={active.title}
-                  {...(active.fullPageHref !== undefined
-                    ? { fullPageHref: active.fullPageHref }
-                    : {})}
+                  {...(active.fileUrl !== undefined ? { onOpen: () => setReading(active) } : {})}
                   {...(active.imageUrl !== undefined ? { imageUrl: active.imageUrl } : {})}
+                  {...(active.fileUrl !== undefined && active.filePage !== undefined
+                    ? { pdf: { src: active.fileUrl, page: active.filePage } }
+                    : {})}
                 />
               )}
             </div>
           )}
         </>
       ) : null}
+      {reading?.fileUrl !== undefined && (
+        <SourceDrawer
+          title={reading.book}
+          subtitle={[
+            reading.section,
+            reading.page === undefined ? undefined : `halaman ${reading.page}`,
+          ]
+            .filter((p) => p !== undefined)
+            .join(" · ")}
+          src={reading.fileUrl}
+          {...(reading.filePage !== undefined ? { page: reading.filePage } : {})}
+          {...(reading.bseUrl !== undefined ? { bseUrl: reading.bseUrl } : {})}
+          onClose={() => setReading(null)}
+        />
+      )}
     </ChatBubble>
   );
 }

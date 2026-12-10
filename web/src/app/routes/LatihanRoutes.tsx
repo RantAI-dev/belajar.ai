@@ -7,7 +7,9 @@ import type { ChapterDto } from "../../features/belajar";
 import {
   canSubmit,
   chapterChoices,
+  chapterItems,
   funFactFor,
+  funFactsFor,
   type Generation,
   LATIHAN_SUBJECTS,
   LatihanSetupScreen,
@@ -28,10 +30,11 @@ import {
   startQuiz,
   submissionOf,
 } from "../../features/latihan";
-import { ErrorState, isSubjectId, LoadingState } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import { useHome } from "../home";
 import { useAbortOnLeave } from "../leave";
 import { rememberedSet, rememberSet } from "../practiceCache";
+import { useSubjectGrid } from "../subjects";
 import { latihanHref } from "./latihanHref";
 import { NotFound } from "./NotFound";
 
@@ -41,12 +44,17 @@ export function LatihanSetupRoute() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const controller = useAbortOnLeave();
+  const { subjects: gradeSubjects } = useSubjectGrid();
+  const subjectChoices =
+    gradeSubjects.length > 0
+      ? gradeSubjects.map((s) => ({ id: s.id, label: s.name }))
+      : LATIHAN_SUBJECTS;
   const fromLink = params.get("mapel") ?? "";
-  const [subjectId, setSubjectId] = useState<string>(isSubjectId(fromLink) ? fromLink : "ipa");
+  const [subjectId, setSubjectId] = useState<string>(fromLink !== "" ? fromLink : "ipa");
   const [chapters, setChapters] = useState<readonly ChapterDto[]>([]);
   const [chapterId, setChapterId] = useState("");
   const [topic, setTopic] = useState(params.get("topik") ?? "");
-  const [kind, setKind] = useState<PracticeKind>("single");
+  const [kind, setKind] = useState<PracticeKind>("normal");
   const [count, setCount] = useState(5);
   const [generation, setGeneration] = useState<Generation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +64,14 @@ export function LatihanSetupRoute() {
   // Read when a subject's chapters arrive, without reloading them on every keystroke.
   const latest = useRef({ topic, keepTopic });
   latest.current = { topic, keepTopic };
+
+  useEffect(() => {
+    if (gradeSubjects.length === 0) return;
+    if (!gradeSubjects.some((s) => s.id === subjectId)) {
+      const first = gradeSubjects[0];
+      if (first !== undefined) setSubjectId(first.id);
+    }
+  }, [gradeSubjects, subjectId]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -77,22 +93,44 @@ export function LatihanSetupRoute() {
     return () => ctrl.abort();
   }, [subjectId]);
 
+  const genCtrl = useRef<AbortController | null>(null);
+
   const reset = () => {
     setGeneration(null);
     setError(null);
+  };
+
+  const cancelGenerate = () => {
+    genCtrl.current?.abort();
+    genCtrl.current = null;
+    reset();
   };
 
   const generate = async () => {
     if (generation !== null && generation.stage !== "ready") return;
     setError(null);
     setGeneration({ stage: "retrieval", ready: 0, total: count });
+    const ctrl = controller();
+    genCtrl.current = ctrl;
     // An object, so the stream callback's write is visible after the await.
     const got: { set: PracticeSetDto | null } = { set: null };
+    const selectedChapter = chapters.find((c) => c.id === chapterId);
+    const matchedChapterId =
+      selectedChapter !== undefined &&
+      selectedChapter.title.trim().toLowerCase() === topic.trim().toLowerCase()
+        ? selectedChapter.id
+        : undefined;
     const r = await postStream(
       "/v1/practice-sets",
-      { subjectId, topic: topic.trim(), practiceType: practiceTypeOf(kind), totalQuestions: count },
       {
-        signal: controller().signal,
+        subjectId,
+        topic: topic.trim(),
+        ...(matchedChapterId === undefined ? {} : { chapterId: matchedChapterId }),
+        practiceType: practiceTypeOf(kind),
+        totalQuestions: count,
+      },
+      {
+        signal: ctrl.signal,
         onEvent: (e) => {
           if (e.event === "progress") {
             const g = parseProgress(e.data);
@@ -103,6 +141,7 @@ export function LatihanSetupRoute() {
         },
       },
     );
+    if (genCtrl.current === ctrl) genCtrl.current = null;
     const ready = got.set;
     if (!r.ok || ready === null) {
       if (r.ok && r.value === "aborted") return;
@@ -130,8 +169,9 @@ export function LatihanSetupRoute() {
   return (
     <LatihanSetupScreen
       view={{
-        subjects: LATIHAN_SUBJECTS,
+        subjects: subjectChoices,
         chapters: chapterChoices(chapters),
+        chapterItems: chapterItems(chapters, mastery),
         subjectId,
         chapterId,
         topic,
@@ -141,6 +181,7 @@ export function LatihanSetupRoute() {
         generation,
         error,
         funFact: { text: funFactFor(subjectId) },
+        funFacts: funFactsFor(subjectId),
         mastery,
       }}
       onSubjectChange={(id) => {
@@ -168,6 +209,7 @@ export function LatihanSetupRoute() {
         reset();
       }}
       onGenerate={() => void generate()}
+      onCancelGenerate={cancelGenerate}
     />
   );
 }
@@ -259,9 +301,11 @@ function Quiz({ dto }: { readonly dto: PracticeSetDto }) {
       index={state.index}
       total={set.questions.length}
       chosen={chosen}
+      answeredIndices={set.questions.map((q) => (state.answers[q.id] ?? []).length > 0)}
       onChoose={(optionId) => dispatch({ type: "choose", optionId })}
       onPrev={() => dispatch({ type: "prev" })}
       onNext={() => dispatch({ type: "next" })}
+      onJump={(index) => dispatch({ type: "jump", index })}
       onFinish={() => void finish()}
       canFinish={canSubmit(set, state)}
       submitting={submitting}

@@ -26,6 +26,13 @@ describe("guardRedirect", () => {
     expect(guardRedirect(at("/daftar/google"), true)).toBe("/");
   });
 
+  test("signed out: activation and first-run setup show; signed in, they go home", () => {
+    expect(guardRedirect(at("/aktifkan", "?u=budi"), false)).toBeNull();
+    expect(guardRedirect(at("/setup"), false)).toBeNull();
+    expect(guardRedirect(at("/aktifkan"), true)).toBe("/");
+    expect(guardRedirect(at("/setup"), true)).toBe("/");
+  });
+
   test("signed in: /masuk and /daftar go back to where they were going, else home", () => {
     expect(guardRedirect(at("/masuk"), true)).toBe("/");
     expect(guardRedirect(at("/daftar"), true)).toBe("/");

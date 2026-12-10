@@ -12,10 +12,12 @@
 //! pre-signed) and refuses URLs outside the configured upstream.
 
 mod chapters;
+mod engine_admin;
 mod keys;
 mod streams;
 mod wire;
 
+pub use engine_admin::HttpEngineAdmin;
 pub use keys::{KeysError, UpstreamKeys};
 
 use std::time::Duration;
@@ -144,9 +146,22 @@ impl Upstream for HttpUpstream {
     }
 
     async fn chapters(&self, grade: Grade, mapel: &str) -> Result<Vec<Chapter>, UpstreamError> {
-        // Built-in list, but the key check keeps "nothing configured" behaving like every call.
-        self.key(grade, Assistant::Ask)?;
-        Ok(chapters::chapters_for(mapel))
+        let key = self.key(grade, Assistant::Ask)?;
+        let request = self
+            .client
+            .get(self.api_url("/api/v1/mapel/chapters"))
+            .query(&[("mapel", mapel)])
+            .bearer_auth(key);
+        match self.execute(request).await {
+            Ok(response) => {
+                let wire: wire::ChaptersResponseWire = self.json(response).await?;
+                Ok(wire.into_chapters())
+            }
+            // Older upstreams (and the in-repo fake) without `/api/v1/mapel/chapters` fall back
+            // to the built-in placeholder titles.
+            Err(UpstreamError::Failed { status: 404, .. }) => Ok(chapters::chapters_for(mapel)),
+            Err(err) => Err(err),
+        }
     }
 
     async fn chat(&self, request: ChatRequest) -> Result<ChatStream, UpstreamError> {
@@ -201,16 +216,18 @@ impl Upstream for HttpUpstream {
     }
 
     async fn page(&self, page_url: &str) -> Result<PageImage, UpstreamError> {
-        // The URL came from the upstream's own sources, but we still refuse to be pointed
-        // somewhere else: it is stored data, not something the upstream signed for us just now.
-        // Compare origins, not string prefixes: "http://up:8090.evil" starts with "http://up:8090".
-        // The URL is signed, so it is never put in an error (errors are logged).
-        if !same_origin(&self.base_url, page_url) {
+        // Relative paths like `/widget/asset/...` resolve under the configured upstream origin;
+        // protocol-relative (`//evil.example`) and cross-origin URLs are refused.
+        let resolved = if page_url.starts_with('/') && !page_url.starts_with("//") {
+            format!("{}{page_url}", self.base_url)
+        } else if same_origin(&self.base_url, page_url) {
+            page_url.to_owned()
+        } else {
             return Err(UpstreamError::Protocol(
                 "the page URL is not under the configured upstream".into(),
             ));
-        }
-        let response = self.execute(self.client.get(page_url)).await?;
+        };
+        let response = self.execute(self.client.get(&resolved)).await?;
         let content_type = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)

@@ -139,5 +139,19 @@ function SegmentView({ seg }: { readonly seg: Segment }) {
       return <CodeBlock code={seg.code} />;
     case "mermaid":
       return seg.complete ? <MermaidDiagram code={seg.code} /> : <Placeholder />;
+    case "image":
+      return (
+        <span className="my-2.5 flex flex-col gap-1.5 rounded-[16px] border-2 border-line bg-surface-alt p-2.5">
+          <img
+            src={seg.src}
+            alt={seg.alt || "Gambar dari buku pelajaran"}
+            loading="lazy"
+            className="mx-auto block max-h-[360px] max-w-full rounded-[10px] bg-surface object-contain"
+          />
+          {seg.alt !== "" && (
+            <span className="text-center text-[13px] font-bold text-ink-muted">{seg.alt}</span>
+          )}
+        </span>
+      );
   }
 }

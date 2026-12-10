@@ -4,13 +4,19 @@
 use std::sync::Arc;
 
 use belajar_ports::accounts::AccountStore;
+use belajar_ports::admin::AdminStore;
+use belajar_ports::classes::ClassStore;
 use belajar_ports::clock::Clock;
 use belajar_ports::conversations::ConversationStore;
+use belajar_ports::engine_admin::EngineAdmin;
+use belajar_ports::eval::EvalStore;
 use belajar_ports::google::GoogleSignInStore;
 use belajar_ports::home::HomeStore;
 use belajar_ports::lessons::LessonStore;
 use belajar_ports::practice::PracticeStore;
 use belajar_ports::progress::ProgressStore;
+use belajar_ports::rewards::RewardStore;
+use belajar_ports::setup::SetupStore;
 use belajar_ports::upstream::Upstream;
 use belajar_store_pg::Db;
 
@@ -24,12 +30,16 @@ pub struct Deps {
     pub db: Db,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
+    /// belajar-engine's admin API. `None` when no engine admin key is configured.
+    pub engine_admin: Option<Arc<dyn EngineAdmin>>,
 }
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: Db,
     pub accounts: Arc<dyn AccountStore>,
+    pub admin: Arc<dyn AdminStore>,
+    pub setup: Arc<dyn SetupStore>,
     pub lessons: Arc<dyn LessonStore>,
     pub home: Arc<dyn HomeStore>,
     pub conversations: Arc<dyn ConversationStore>,
@@ -38,8 +48,12 @@ pub struct AppState {
     /// `None` when Google sign-in is not configured: the web app hides the button.
     pub google: Option<Arc<GoogleClient>>,
     pub progress: Arc<dyn ProgressStore>,
+    pub eval: Arc<dyn EvalStore>,
+    pub classes: Arc<dyn ClassStore>,
+    pub rewards: Arc<dyn RewardStore>,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
+    pub engine_admin: Option<Arc<dyn EngineAdmin>>,
     pub config: Config,
     pub limiter: Arc<LoginLimiter>,
 }
@@ -62,6 +76,8 @@ impl AppState {
         Self {
             db: db.as_ref().clone(),
             accounts: db.clone(),
+            admin: db.clone(),
+            setup: db.clone(),
             conversations: db.clone(),
             lessons: db.clone(),
             home: db.clone(),
@@ -69,8 +85,12 @@ impl AppState {
             google_sign_in: db.clone(),
             google,
             progress: db.clone(),
+            eval: db.clone(),
+            classes: db.clone(),
+            rewards: db,
             upstream: deps.upstream,
             clock: deps.clock.clone(),
+            engine_admin: deps.engine_admin,
             config,
             limiter: Arc::new(LoginLimiter::new(deps.clock)),
         }

@@ -1,10 +1,11 @@
 use std::process::ExitCode;
 
 use belajar_ports::clock::SystemClock;
+use belajar_ports::engine_admin::EngineAdmin;
 use belajar_ports::upstream::Upstream;
 use belajar_server::{Config, Deps, app, upstream_stub::UpstreamStub};
 use belajar_store_pg::Db;
-use belajar_upstream::{HttpUpstream, UpstreamConfig, UpstreamKeys};
+use belajar_upstream::{HttpEngineAdmin, HttpUpstream, UpstreamConfig, UpstreamKeys};
 use std::sync::Arc;
 use tracing_subscriber::EnvFilter;
 
@@ -35,8 +36,27 @@ async fn main() -> ExitCode {
         tracing::error!(code = "startup", error = %err, "migrations failed");
         return ExitCode::FAILURE;
     }
+    match belajar_server::bootstrap::ensure_bootstrap_token(&db).await {
+        // The only place this server ever logs a secret: the operator needs the token once to open
+        // /setup, it is stored only as a hash, and it stops existing with the first superadmin.
+        Ok(Some(token)) => tracing::warn!(
+            setup_token = %token,
+            "no superadmin yet: open /setup and enter this one-time token"
+        ),
+        Ok(None) => {}
+        Err(err) => {
+            tracing::error!(code = "startup", error = %err, "cannot prepare the first-run setup token")
+        }
+    }
     let upstream = match upstream_from(&config) {
         Ok(upstream) => upstream,
+        Err(message) => {
+            eprintln!("belajar-server: {message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let engine_admin = match engine_admin_from(&config) {
+        Ok(engine_admin) => engine_admin,
         Err(message) => {
             eprintln!("belajar-server: {message}");
             return ExitCode::FAILURE;
@@ -49,6 +69,7 @@ async fn main() -> ExitCode {
             db,
             upstream,
             clock: Arc::new(SystemClock),
+            engine_admin,
         },
     );
 
@@ -86,4 +107,22 @@ fn upstream_from(config: &Config) -> Result<Arc<dyn Upstream>, String> {
     })
     .map_err(|_| "BELAJAR_UPSTREAM_URL is not a valid URL.".to_owned())?;
     Ok(Arc::new(client))
+}
+
+/// The engine's admin API when both its URL (the upstream URL) and `BELAJAR_ENGINE_ADMIN_KEY` are
+/// set. Either alone leaves the access page answering 503, and says so once here.
+fn engine_admin_from(config: &Config) -> Result<Option<Arc<dyn EngineAdmin>>, String> {
+    let (Some(base_url), Some(key)) = (&config.upstream_url, &config.engine_admin_key) else {
+        if config.engine_admin_key.is_some() {
+            tracing::warn!("BELAJAR_ENGINE_ADMIN_KEY is set without BELAJAR_UPSTREAM_URL: ignored");
+        }
+        return Ok(None);
+    };
+    let client = HttpEngineAdmin::new(
+        base_url,
+        key.expose().to_owned(),
+        std::time::Duration::from_millis(config.upstream_timeout_ms),
+    )
+    .map_err(|_| "BELAJAR_UPSTREAM_URL is not a valid URL.".to_owned())?;
+    Ok(Some(Arc::new(client)))
 }

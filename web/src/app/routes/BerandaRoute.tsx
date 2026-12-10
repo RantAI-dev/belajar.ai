@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
+import { api } from "../../contracts/client";
 import { generalMessage } from "../../contracts/messages";
 import type { ChapterDto } from "../../features/belajar";
-import { BerandaScreen, berandaView, type HomeDto } from "../../features/beranda";
+import {
+  BerandaScreen,
+  berandaView,
+  type HomeDto,
+  type TaskItem,
+  tasksFromDto,
+} from "../../features/beranda";
 import { ErrorState, LoadingState } from "../../ui";
 import { useHome } from "../home";
 import { useSubjectGrid } from "../subjects";
@@ -26,11 +33,21 @@ export function BerandaRoute() {
   const start = useStartConversation();
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<readonly TaskItem[]>([]);
 
   // Missions and stars change elsewhere: show today's numbers every time Beranda opens.
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Assignments are extra: Beranda shows without them when the list cannot load.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void api.get("/v1/me/assignments", { signal: ctrl.signal }).then((r) => {
+      if (!ctrl.signal.aborted && r.ok) setTasks(tasksFromDto(r.value.data, new Date()));
+    });
+    return () => ctrl.abort();
+  }, []);
 
   if (home === null)
     return problem === null ? (
@@ -45,6 +62,7 @@ export function BerandaRoute() {
         grid.status === "ready" ? grid.entries : [],
       )}
       asking={asking}
+      tasks={tasks}
       {...(askError === null ? {} : { askError })}
       onAsk={async (question) => {
         setAsking(true);

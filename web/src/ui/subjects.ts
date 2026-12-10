@@ -115,7 +115,7 @@ export type SubjectPaint = {
 
 /** The subject's shades as theme tokens (`var(--color-subject-<id>-…)`), for inline styles. */
 export const subjectPaint = (subject: Pick<Subject, "id">): SubjectPaint => {
-  const t = `--color-subject-${subject.id}`;
+  const t = `--color-subject-${paletteIdFor(subject.id)}`;
   return {
     color: `var(${t})`,
     ink: `var(${t}-ink)`,
@@ -136,10 +136,10 @@ export const PRIMARY_PAINT: SubjectPaint = {
   solid: "var(--color-primary)",
 };
 
-/** The paint for an id, falling back to primary for an id we do not know. */
+/** The paint for an id: known or dynamic subjects get a deterministic subject shade. */
 export const paintFor = (id: string | undefined): SubjectPaint => {
-  const subject = id === undefined ? undefined : subjectById(id);
-  return subject === undefined ? PRIMARY_PAINT : subjectPaint(subject);
+  if (id === undefined || id === "") return PRIMARY_PAINT;
+  return subjectPaint({ id });
 };
 
 export const subjectById = (id: string): Subject | undefined => SUBJECTS.find((s) => s.id === id);
@@ -156,3 +156,53 @@ const KNOWN: ReadonlySet<string> = new Set<SubjectId>([
 ]);
 
 export const isSubjectId = (id: string): id is SubjectId => KNOWN.has(id);
+
+const PALETTE_IDS: readonly SubjectId[] = ["ipa", "mtk", "bing", "bind", "ips", "inf", "pp", "pai"];
+
+/** Maps any subject id (including dynamic SD/SMA/SMK slugs) deterministically onto one of the 8 theme palettes. */
+export const paletteIdFor = (id: string): SubjectId => {
+  if (isSubjectId(id)) return id;
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return PALETTE_IDS[hash % PALETTE_IDS.length] ?? "ipa";
+};
+
+const ACRONYMS = new Set(["ipa", "ips", "ipas", "pai", "ppkn", "pjok", "pkk", "tik"]);
+
+/** Human-readable display name for a curated or dynamic subject id. */
+export const subjectDisplayName = (id: string): string => {
+  const curated = subjectById(id);
+  if (curated !== undefined) return curated.name;
+  return id
+    .split("-")
+    .filter((p) => p !== "")
+    .map((p) => (ACRONYMS.has(p) ? p.toUpperCase() : `${(p[0] ?? "").toUpperCase()}${p.slice(1)}`))
+    .join(" ");
+};
+
+const shortLabel = (name: string): string => {
+  const trimmed = name.trim();
+  if (trimmed.toLowerCase().startsWith("bahasa ")) return `B. ${trimmed.slice(7)}`;
+  if (trimmed.toLowerCase().startsWith("pendidikan ")) return trimmed.slice(11);
+  return trimmed;
+};
+
+/** Returns the curated Subject when known, or a deterministic themed Subject for SD/SMA/SMK subjects. */
+export const subjectOrDynamic = (id: string, name?: string): Subject => {
+  const curated = subjectById(id);
+  if (curated !== undefined) return curated;
+  const palette = subjectById(paletteIdFor(id)) ?? SUBJECTS[0];
+  const label = name !== undefined && name.trim() !== "" ? name.trim() : subjectDisplayName(id);
+  return {
+    id,
+    name: label,
+    shortName: shortLabel(label),
+    color: palette?.color ?? "#388ca1",
+    ink: palette?.ink ?? "#1f5f6e",
+    tint: palette?.tint ?? "#e6f5f7",
+    edge: palette?.edge ?? "#bfe3e9",
+    shadow: palette?.shadow ?? "#9fd3dd",
+  };
+};

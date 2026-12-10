@@ -18,6 +18,8 @@ export type ChapterMapView = {
 
 export type SubjectEntry = {
   readonly subjectId: string;
+  /** Display name from the server for dynamic SD/SMA/SMK subjects; falls back to curated lookup. */
+  readonly name?: string;
   readonly progressLabel: string;
   readonly progress: number;
   readonly href: string;

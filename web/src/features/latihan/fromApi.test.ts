@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   chapterChoices,
+  chapterItems,
   masteryRows,
   type PracticeSetDto,
   parseProgress,
@@ -24,7 +25,7 @@ const DTO: PracticeSetDto = {
     {
       id: "q2",
       number: 2,
-      kind: "story",
+      kind: "multiple",
       story: "Dina menuang teh panas.",
       stem: "Mengapa gelas retak?",
       options: [
@@ -47,10 +48,12 @@ const DTO: PracticeSetDto = {
 };
 
 describe("practice set", () => {
-  test("kinds map to the server's practice types", () => {
-    expect(["single", "multiple", "story", "mixed"].map((k) => practiceTypeOf(k as never))).toEqual(
-      ["mcq_normal", "mcq_multiple_correct", "mcq_story", "mcq_mixed"],
-    );
+  test("kinds map to the server's 3 practice types", () => {
+    expect(["normal", "story", "mixed"].map((k) => practiceTypeOf(k as never))).toEqual([
+      "mcq_normal",
+      "mcq_story",
+      "mcq_mixed",
+    ]);
   });
 
   test("questions come in number order with labels as option ids; no story means none", () => {
@@ -158,6 +161,42 @@ describe("setup", () => {
     ).toEqual([
       { id: "bab-1", label: "Bab 1: Metode" },
       { id: "bab-4", label: "Bab 4: Suhu" },
+    ]);
+  });
+
+  test("chapterItems pairs chapters with matching mastery rows in chapter order", () => {
+    expect(
+      chapterItems(
+        [
+          {
+            id: "bab-3",
+            number: 3,
+            title: "Suhu, Kalor, dan Pemuaian",
+            stars: 0,
+            step: null,
+            isCompleted: false,
+            lessonId: null,
+          },
+          {
+            id: "bab-1",
+            number: 1,
+            title: "Metode Ilmiah",
+            stars: 0,
+            step: null,
+            isCompleted: false,
+            lessonId: null,
+          },
+        ],
+        [{ topic: "suhu, kalor, dan pemuaian", percent: 60, level: "almost" }],
+      ),
+    ).toEqual([
+      { id: "bab-1", number: 1, title: "Metode Ilmiah", mastery: null },
+      {
+        id: "bab-3",
+        number: 3,
+        title: "Suhu, Kalor, dan Pemuaian",
+        mastery: { topic: "suhu, kalor, dan pemuaian", percent: 60, level: "almost" },
+      },
     ]);
   });
 

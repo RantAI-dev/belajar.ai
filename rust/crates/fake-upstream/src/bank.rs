@@ -638,33 +638,39 @@ pub(crate) fn set_json(
 
 fn question_json(index: usize, practice_type: &str, base_url: &str) -> Value {
     let (bank, kind) = match practice_type {
-        "mcq_multiple_correct" => (MULTIPLE, "mcq_multiple_correct"),
-        "mcq_story" => (STORY, "mcq_story"),
+        "mcq_multiple_correct" => (MULTIPLE, "mcq_multi"),
+        "mcq_story" => (STORY, "mcq_single"),
         "mcq_mixed" => match index % 3 {
-            0 => (SINGLE, "mcq_normal"),
-            1 => (MULTIPLE, "mcq_multiple_correct"),
-            _ => (STORY, "mcq_story"),
+            0 => (SINGLE, "mcq_single"),
+            1 => (MULTIPLE, "mcq_multi"),
+            _ => (STORY, "mcq_single"),
         },
-        // Anything unknown serves single questions; the client only sends the four names anyway.
-        _ => (SINGLE, "mcq_normal"),
+        // Anything unknown serves single questions; the client only sends the supported names anyway.
+        _ => (SINGLE, "mcq_single"),
     };
     // The bank is longer than any request, but cycling keeps a huge `total_questions` honest.
     let seed = match bank.iter().cycle().nth(index) {
         Some(seed) => seed,
         None => return Value::Null,
     };
+    let options: serde_json::Map<String, Value> = seed
+        .options
+        .iter()
+        .map(|(label, text)| ((*label).to_owned(), Value::String((*text).to_owned())))
+        .collect();
+    let answer_key = if kind == "mcq_multi" {
+        json!(seed.answer)
+    } else {
+        json!(seed.answer.first().copied().unwrap_or_default())
+    };
     json!({
-        "id": format!("q{}", index + 1),
+        "question_id": format!("q{}", index + 1),
         "type": kind,
-        "story": seed.story,
+        "scenario": seed.story,
         "question": seed.stem,
-        "options": seed
-            .options
-            .iter()
-            .map(|(label, text)| json!({ "label": label, "text": text }))
-            .collect::<Vec<_>>(),
-        "answer": seed.answer,
-        "explanation": seed.explanation,
+        "options": options,
+        "answer_key": answer_key,
+        "pembahasan": seed.explanation,
         "source": seed
             .source
             .map(|source| source_json(source, 1, true, base_url)),
@@ -714,7 +720,7 @@ mod tests {
         assert_eq!(questions.len(), 7);
         let ids: Vec<&str> = questions
             .iter()
-            .map(|q| q["id"].as_str().unwrap())
+            .map(|q| q["question_id"].as_str().unwrap())
             .collect();
         let mut unique = ids.clone();
         unique.sort_unstable();
@@ -724,9 +730,9 @@ mod tests {
             .iter()
             .map(|q| q["type"].as_str().unwrap())
             .collect();
-        assert!(kinds.contains(&"mcq_normal"));
-        assert!(kinds.contains(&"mcq_multiple_correct"));
-        assert!(kinds.contains(&"mcq_story"));
+        assert!(kinds.contains(&"mcq_single"));
+        assert!(kinds.contains(&"mcq_multi"));
+        assert!(questions.iter().any(|q| q["scenario"].is_string()));
         assert!(
             questions[0]["source"]["page_url"]
                 .as_str()

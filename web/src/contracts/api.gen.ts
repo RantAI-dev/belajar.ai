@@ -36,6 +36,190 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/access/keys": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_engine_keys"];
+    put?: never;
+    post: operations["admin_create_engine_key"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/access/keys/{id}/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["admin_revoke_engine_key"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/access/tenants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_engine_tenants"];
+    put?: never;
+    post: operations["admin_create_engine_tenant"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/audit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_audit"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/eval/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_eval_runs"];
+    put?: never;
+    post: operations["admin_queue_eval_run"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/eval/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_get_eval_run"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/eval/runs/{id}/cases/{caseId}/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["admin_review_eval_case"];
+    post?: never;
+    delete: operations["admin_clear_eval_review"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Accounts, newest first, optionally filtered. */
+    get: operations["admin_list_users"];
+    put?: never;
+    /** Creates an account in `pending_setup` with the code that lets its owner choose a password. */
+    post: operations["admin_create_user"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/users/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Changes what an account shows, its role, or whether it may sign in. */
+    patch: operations["admin_patch_user"];
+    trace?: never;
+  };
+  "/v1/admin/users/{id}/codes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issues a new code: `activate` for an account waiting for setup, `reset` otherwise. The newest
+     *     code is the only one that works.
+     */
+    post: operations["admin_issue_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/auth/activate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sets the password with an admin-issued code, then signs the account in. */
+    post: operations["activate_account"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/auth/google": {
     parameters: {
       query?: never;
@@ -117,7 +301,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Signs a student in. Unknown username and wrong password answer the same body. */
+    /**
+     * Signs an account in by username or email. Unknown identifier, wrong password, a disabled
+     *     account and one that is waiting for setup all answer the same body.
+     */
     post: operations["login"];
     delete?: never;
     options?: never;
@@ -176,6 +363,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/classes/join": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["join_class"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/conversations": {
     parameters: {
       query?: never;
@@ -224,6 +427,38 @@ export interface paths {
     put?: never;
     /** Asks a question. The answer streams in as `text/event-stream`. */
     post: operations["post_message"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/eval/worker/claim": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["eval_worker_claim"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/eval/worker/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["eval_worker_finish"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -337,6 +572,39 @@ export interface paths {
     head?: never;
     /** Updates the nickname, the grade and/or the theme. `username` and friends are not editable here. */
     patch: operations["patch_me"];
+    trace?: never;
+  };
+  "/v1/me/assignments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["my_assignments"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/messages/{messageId}/sources/{number}/figure": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The figure (a diagram or photo from the book) one source is, with the upstream's content type. */
+    get: operations["message_source_figure"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/v1/messages/{messageId}/sources/{number}/page": {
@@ -462,6 +730,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/rewards/equip": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** `PATCH /v1/rewards/equip`: equip an owned mascot accessory. */
+    patch: operations["equip_accessory"];
+    trace?: never;
+  };
+  "/v1/rewards/redeem": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** `POST /v1/rewards/redeem`: exchange spendable stars for a mascot accessory or streak shield. */
+    post: operations["redeem_reward"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether the very first superadmin still has to be created. */
+    get: operations["setup_status"];
+    put?: never;
+    /** Consumes the setup token and creates the first superadmin, signed in like a login. */
+    post: operations["complete_setup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/subjects": {
     parameters: {
       query?: never;
@@ -502,6 +822,166 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/teacher/classes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_list_classes"];
+    put?: never;
+    post: operations["teacher_create_class"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_get_class"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/assignments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_create_assignment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/assignments/{assignmentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_get_assignment"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/join-code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_replace_join_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/students": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_add_class_student"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/students/{studentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["teacher_remove_class_student"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/students/{studentId}/code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_issue_student_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/subjects": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_class_subjects"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/subjects/{subjectId}/chapters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_class_chapters"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/topic-mastery": {
     parameters: {
       query?: never;
@@ -519,10 +999,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/widget/asset/{path}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proxies an inline book figure served by Elise at `/widget/asset/{path}` (with its query string)
+     *     behind the student's session so the browser never talks directly to the upstream origin.
+     */
+    get: operations["widget_asset"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @enum {string} */
+    AccountStatusDto: "active" | "pending_setup" | "disabled";
+    ActivateRequest: {
+      /** @description `XXXX-XXXX`, in either case and with or without the dash. */
+      code: string;
+      newPassword: string;
+      username: string;
+    };
     ActivityDto: {
       last30Days: components["schemas"]["ActivityWindowDto"];
       last7Days: components["schemas"]["ActivityWindowDto"];
@@ -542,6 +1050,112 @@ export interface components {
       questionsAsked: number;
       /** Format: date */
       startsOn: string;
+    };
+    AddClassStudentRequest: {
+      nickname: string;
+      username: string;
+    };
+    /** @description A student account the teacher just made: the code is shown once, on the slip to hand over. */
+    AddedClassStudentDto: {
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+      member: components["schemas"]["ClassMemberDto"];
+    };
+    AdminUserDto: {
+      /** Format: date-time */
+      createdAt: string;
+      email?: string | null;
+      /** Format: int32 */
+      grade: number;
+      /** Format: uuid */
+      id: string;
+      nickname: string;
+      role: components["schemas"]["RoleDto"];
+      status: components["schemas"]["AccountStatusDto"];
+      username: string;
+    };
+    AdminUserListDto: {
+      data: components["schemas"]["AdminUserDto"][];
+      nextCursor?: string | null;
+    };
+    AssignmentDetailDto: {
+      assignment: components["schemas"]["AssignmentDto"];
+      members: components["schemas"]["AssignmentMemberDto"][];
+    };
+    AssignmentDto: {
+      chapterId?: string | null;
+      /** Format: uuid */
+      classId: string;
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: int32
+       * @description Members who submitted it (teacher views only; 0 for a student).
+       */
+      doneCount: number;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: uuid */
+      id: string;
+      /** @description `mcq_normal`, `mcq_multiple_correct`, `mcq_story` or `mcq_mixed`. */
+      practiceType: string;
+      subjectId: string;
+      title: string;
+      topic: string;
+      /** Format: int32 */
+      totalQuestions: number;
+    };
+    AssignmentMemberDto: {
+      nickname: string;
+      progress: components["schemas"]["AssignmentProgressDto"];
+      /** Format: uuid */
+      studentId: string;
+      username: string;
+    };
+    /** @description Where one student is with one assignment. `correct`/`total`/`submittedAt` only when `done`. */
+    AssignmentProgressDto: {
+      /** Format: int32 */
+      correct?: number | null;
+      /** Format: uuid */
+      practiceSetId?: string | null;
+      state: components["schemas"]["AssignmentStateDto"];
+      /** Format: date-time */
+      submittedAt?: string | null;
+      /** Format: int32 */
+      total?: number | null;
+    };
+    /** @enum {string} */
+    AssignmentStateDto: "not_started" | "started" | "done";
+    AuditEntryDto: {
+      action: string;
+      /** Format: uuid */
+      actorId?: string | null;
+      actorUsername?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      detail: Record<string, never>;
+      /** Format: uuid */
+      id: string;
+      requestId?: string | null;
+      /** Format: uuid */
+      targetUserId?: string | null;
+      targetUsername?: string | null;
+    };
+    AuditListDto: {
+      data: components["schemas"]["AuditEntryDto"][];
+      nextCursor?: string | null;
+    };
+    /** @description One growth-mindset badge and the student's progress toward it. */
+    BadgeDto: {
+      /** Format: int32 */
+      current: number;
+      description: string;
+      earned: boolean;
+      id: string;
+      /** Format: int32 */
+      target: number;
+      title: string;
     };
     /** @description One chapter of a subject, with the student's own progress in it. */
     ChapterDto: {
@@ -586,6 +1200,59 @@ export interface components {
     Checks: {
       postgres: string;
     };
+    ClaimedEvalRunDto: {
+      /** Format: uuid */
+      id: string;
+      kind: components["schemas"]["EvalKindDto"];
+    };
+    ClassDetailDto: {
+      assignments: components["schemas"]["AssignmentDto"][];
+      class: components["schemas"]["ClassDto"];
+      members: components["schemas"]["ClassMemberDto"][];
+    };
+    ClassDto: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int32 */
+      grade: number;
+      /** Format: uuid */
+      id: string;
+      /** @description `XXXX-XXXX`: students type it under Akun → Gabung kelas. */
+      joinCode: string;
+      /** Format: int32 */
+      memberCount: number;
+      name: string;
+    };
+    ClassListDto: {
+      data: components["schemas"]["ClassDto"][];
+      nextCursor?: string | null;
+    };
+    ClassMemberDto: {
+      /** Format: int32 */
+      assignmentsDone: number;
+      /** Format: date-time */
+      joinedAt: string;
+      /** Format: date-time */
+      lastActiveAt?: string | null;
+      nickname: string;
+      /** @description The account still waits for its activation code. */
+      pending: boolean;
+      /**
+       * Format: int32
+       * @description Practice sets submitted in the last 7 days.
+       */
+      practiceWeek: number;
+      /**
+       * Format: int32
+       * @description Percent correct in practice submitted in the last 30 days; `null` with none.
+       */
+      scoreMonth?: number | null;
+      /** Format: uuid */
+      studentId: string;
+      username: string;
+    };
+    /** @enum {string} */
+    CodePurposeDto: "activate" | "reset";
     CompleteGoogleSignupRequest: {
       /** Format: int32 */
       grade: number;
@@ -639,13 +1306,57 @@ export interface components {
      * @enum {string}
      */
     ConversationModeDto: "ask" | "learn";
+    CreateAssignmentRequest: {
+      chapterId?: string | null;
+      /** @description RFC 3339; `null` for no due date. */
+      dueAt?: string | null;
+      practiceType: string;
+      subjectId: string;
+      title: string;
+      topic: string;
+      /** Format: int64 */
+      totalQuestions: number;
+    };
+    CreateClassRequest: {
+      /** Format: int32 */
+      grade: number;
+      name: string;
+    };
     CreateConversationRequest: {
       /** @description `null` for "all subjects". */
       subjectId?: string | null;
     };
+    CreateEngineKeyRequest: {
+      capability: components["schemas"]["EngineCapabilityDto"];
+      /** Format: int32 */
+      grade: number;
+      label: string;
+      tenantSlug: string;
+    };
     CreateLessonRequest: {
       chapterId: string;
       subjectId: string;
+    };
+    CreateTenantRequest: {
+      name: string;
+      /** @description Lowercase letters, digits and hyphens. */
+      slug: string;
+    };
+    CreateUserRequest: {
+      email?: string | null;
+      /** Format: int32 */
+      grade: number;
+      nickname: string;
+      /** @description `student`, `teacher`, `admin` or `superadmin`; only a superadmin may pick the last two. */
+      role: string;
+      username: string;
+    };
+    /** @description The account an admin just created, plus the one code that lets its owner choose a password. */
+    CreatedUserDto: {
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+      user: components["schemas"]["AdminUserDto"];
     };
     /** @description One Jakarta calendar day. */
     DayActivityDto: {
@@ -665,6 +1376,32 @@ export interface components {
     DeltaData: {
       text: string;
     };
+    /** @enum {string} */
+    EngineCapabilityDto: "ask" | "learn" | "practice";
+    /** @description A key as listed: its first characters, never the secret. */
+    EngineKeyDto: {
+      capability: components["schemas"]["EngineCapabilityDto"];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int32 */
+      grade: number;
+      /** Format: uuid */
+      id: string;
+      keyPrefix: string;
+      label: string;
+      /** Format: date-time */
+      lastUsedAt?: string | null;
+      /** Format: date-time */
+      revokedAt?: string | null;
+      tenantSlug: string;
+    };
+    EngineKeyListDto: {
+      data: components["schemas"]["EngineKeyDto"][];
+      nextCursor?: string | null;
+    };
+    EquipAccessoryRequest: {
+      accessory: string;
+    };
     ErrorBody: {
       error: components["schemas"]["ErrorDetail"];
     };
@@ -673,6 +1410,101 @@ export interface components {
       errors?: components["schemas"]["FieldError"][];
       message: string;
       requestId: string;
+    };
+    EvalCaseDto: {
+      capability: string;
+      caseId: string;
+      category: string;
+      checks: components["schemas"]["EvalCheckDto"][];
+      /** Format: int32 */
+      elapsedMs: number;
+      /** Format: int32 */
+      grade: number;
+      /** @description The start of the answer the engine gave. */
+      preview: string;
+      previousStatus?: null | components["schemas"]["EvalCaseStatusDto"];
+      reason?: string | null;
+      review?: null | components["schemas"]["EvalReviewDto"];
+      status: components["schemas"]["EvalCaseStatusDto"];
+    };
+    /** @enum {string} */
+    EvalCaseStatusDto: "pass" | "fail" | "infra";
+    EvalCheckDto: {
+      detail: string;
+      name: string;
+      passed: boolean;
+    };
+    EvalCountsDto: {
+      /** Format: int32 */
+      fail: number;
+      /** Format: int32 */
+      infra: number;
+      /** Format: int32 */
+      pass: number;
+      /** Format: int32 */
+      total: number;
+    };
+    /** @enum {string} */
+    EvalKindDto: "smoke" | "golden";
+    EvalReviewDto: {
+      note: string;
+      /** Format: date-time */
+      reviewedAt: string;
+      reviewer?: string | null;
+      verdict: components["schemas"]["ReviewVerdictDto"];
+    };
+    EvalRunDetailDto: {
+      cases: components["schemas"]["EvalCaseDto"][];
+      run: components["schemas"]["EvalRunDto"];
+    };
+    EvalRunDto: {
+      counts: components["schemas"]["EvalCountsDto"];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      endedAt?: string | null;
+      engineHost?: string | null;
+      /** @description A machine reason when the run could not finish, such as `worker_lost`. */
+      error?: string | null;
+      gitCommit?: string | null;
+      /** Format: uuid */
+      id: string;
+      kind: components["schemas"]["EvalKindDto"];
+      /** @description The username of who queued it, while that account exists. */
+      requestedBy?: string | null;
+      /** Format: date-time */
+      startedAt?: string | null;
+      status: components["schemas"]["EvalRunStatusDto"];
+      timedOut: boolean;
+    };
+    EvalRunListDto: {
+      /** @description Whether this server can queue a run (an eval worker token is set). */
+      canRun: boolean;
+      data: components["schemas"]["EvalRunDto"][];
+      nextCursor?: string | null;
+    };
+    /** @enum {string} */
+    EvalRunStatusDto: "queued" | "running" | "done" | "failed";
+    /** @description Explorer level progression driven by lifetime earned stars. */
+    ExplorerLevelDto: {
+      /** Format: int32 */
+      currentFloor: number;
+      /** Format: int32 */
+      level: number;
+      /** Format: int32 */
+      lifetimeStars: number;
+      /** Format: int32 */
+      nextLevel: number | null;
+      /** Format: int32 */
+      nextThreshold: number | null;
+      nextTitle: string | null;
+      /** Format: int32 */
+      progressPercent: number;
+      /** Format: int32 */
+      starsToNext: number;
+      title: string;
+      /** Format: int32 */
+      walletStars: number;
     };
     /**
      * @description One bad field, named by a JSON Pointer. The `code` vocabulary is the one the plan fixes:
@@ -684,10 +1516,28 @@ export interface components {
       field: string;
       message: string;
     };
+    /** @description The end of a run, from the worker. */
+    FinishEvalRunRequest: {
+      cases: components["schemas"]["WorkerCaseDto"][];
+      engineHost?: string | null;
+      error?: string | null;
+      gitCommit?: string | null;
+      /** @description `false` when the harness could not run (bad config, crash); `error` then says why. */
+      succeeded: boolean;
+      timedOut?: boolean;
+    };
     GeneratePracticeRequest: {
+      /**
+       * Format: uuid
+       * @description A teacher's assignment this set answers. The assignment's subject, topic, chapter, type
+       *     and count then replace the fields above, so a student cannot change what was assigned.
+       */
+      assignmentId?: string | null;
+      /** @description Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval. */
+      chapterId?: string | null;
       /** @description One of `mcq_normal`, `mcq_multiple_correct`, `mcq_story`, `mcq_mixed`. */
       practiceType: string;
-      /** @description One of our eight subject ids, e.g. `ipa`. */
+      /** @description Subject id for the student's grade, e.g. `ipa` or `fisika`. */
       subjectId: string;
       topic: string;
       /**
@@ -706,14 +1556,45 @@ export interface components {
     /** @description The home screen, everything in one response. */
     HomeDto: {
       continueLearning: components["schemas"]["ContinueItemDto"][];
+      dailySweepCompleted: boolean;
+      equippedAccessory: string;
       /** Format: int32 */
       grade: number;
+      /** Format: int32 */
+      level: number;
+      levelTitle: string;
+      /** Format: int32 */
+      lifetimeStars: number;
       missions: components["schemas"]["MissionDto"][];
       nickname: string;
       /** Format: int32 */
       stars: number;
       /** Format: int32 */
       streakDays: number;
+      /** Format: int32 */
+      streakShields: number;
+    };
+    IssuedCodeDto: {
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+      purpose: components["schemas"]["CodePurposeDto"];
+    };
+    /** @description The only response that carries a key's plaintext. */
+    IssuedEngineKeyDto: components["schemas"]["EngineKeyDto"] & {
+      /** @description `bek_...`: shown once, never stored by this server. */
+      key: string;
+    };
+    JoinClassRequest: {
+      /** @description The class code, with or without its dash, in any case. */
+      code: string;
+    };
+    JoinedClassDto: {
+      /** Format: uuid */
+      classId: string;
+      /** Format: int32 */
+      grade: number;
+      name: string;
     };
     /** @description One guided lesson, as every lesson response shows it. */
     LessonDto: {
@@ -733,8 +1614,27 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
+    /** @description One page of the audit trail. */
+    ListAuditQuery: {
+      cursor?: string | null;
+      limit?: string | null;
+    };
+    ListEngineKeysQuery: {
+      cursor?: string | null;
+      limit?: string | null;
+      tenant?: string | null;
+    };
+    /** @description A list of users: `q` matches username, nickname or email; `cursor` is the previous `nextCursor`. */
+    ListUsersQuery: {
+      cursor?: string | null;
+      limit?: string | null;
+      q?: string | null;
+      role?: string | null;
+      status?: string | null;
+    };
     LoginRequest: {
       password: string;
+      /** @description A username or an email, in any case. */
       username: string;
     };
     /** @description `POST /v1/auth/logout` takes an empty object, so the extractor can tell `{}` from nothing. */
@@ -806,6 +1706,20 @@ export interface components {
       /** @description A `nickname` that is only whitespace is invalid, so `null` is the only "no change" form. */
       nickname?: string | null;
       theme?: null | components["schemas"]["ThemePreferenceDto"];
+    };
+    /**
+     * @description A field left out is unchanged. `"email": ""` clears the email; a value replaces it. `role` and
+     *     `status` follow the role rules, and nobody changes their own.
+     */
+    PatchUserRequest: {
+      email?: string | null;
+      /** Format: int32 */
+      grade?: number | null;
+      nickname?: string | null;
+      /** @description `student`, `teacher`, `admin` or `superadmin`. */
+      role?: string | null;
+      /** @description `active` or `disabled`; a pending account activates through its code, not here. */
+      status?: string | null;
     };
     /** @description A verified Google account waiting for its grade. */
     PendingGoogleSignupDto: {
@@ -892,11 +1806,19 @@ export interface components {
     ProgressDto: {
       activity: components["schemas"]["ActivityDto"];
       allTime: components["schemas"]["PeriodSummaryDto"];
+      badges: components["schemas"]["BadgeDto"][];
       /** @description Unfinished chapters, most recent first (at most 3). */
       continueLessons: components["schemas"]["ChapterProgressDto"][];
+      equippedAccessory: string;
+      level: components["schemas"]["ExplorerLevelDto"];
+      /** Format: int32 */
+      maxShields: number;
       /** @description The weakest topics not yet mastered, weakest first (at most 3). */
       practiceAgain: components["schemas"]["TopicProgressDto"][];
       recentSessions: components["schemas"]["RecentSessionDto"][];
+      /** Format: int32 */
+      shields: number;
+      shopItems: components["schemas"]["RewardItemDto"][];
       /** Format: int32 */
       streakDays: number;
       /** @description In the app's subject order. */
@@ -909,6 +1831,7 @@ export interface components {
        * @description The Jakarta week: Monday to Sunday.
        */
       weekStartsOn: string;
+      weeklyGoal: components["schemas"]["WeeklyGoalDto"];
     };
     /** @description One `progress` event of the generation stream. */
     ProgressEventDto: {
@@ -931,10 +1854,13 @@ export interface components {
       story?: string | null;
     };
     /**
-     * @description One question's kind as the client sees it.
+     * @description One question's kind as the client sees it. A story/scenario may accompany either kind.
      * @enum {string}
      */
-    QuestionKindDto: "single" | "multiple" | "story";
+    QuestionKindDto: "single" | "multiple";
+    QueueEvalRunRequest: {
+      kind: components["schemas"]["EvalKindDto"];
+    };
     Ready: {
       checks?: null | components["schemas"]["Checks"];
       status: string;
@@ -971,6 +1897,9 @@ export interface components {
        */
       totalCount: number | null;
     };
+    RedeemRewardRequest: {
+      itemId: string;
+    };
     RegisterRequest: {
       /** Format: int32 */
       grade: number;
@@ -990,6 +1919,40 @@ export interface components {
       selected: string[];
       source?: null | components["schemas"]["SourceDto"];
     };
+    ReviewCaseRequest: {
+      note?: string;
+      verdict: components["schemas"]["ReviewVerdictDto"];
+    };
+    /** @enum {string} */
+    ReviewVerdictDto: "check_wrong" | "real_failure";
+    /** @description One item in the mascot wardrobe & streak shield catalog, with the student's ownership state. */
+    RewardItemDto: {
+      /** Format: int32 */
+      cost: number;
+      description: string;
+      equipped: boolean;
+      id: string;
+      kind: components["schemas"]["RewardItemKindDto"];
+      name: string;
+      owned: boolean;
+    };
+    /** @enum {string} */
+    RewardItemKindDto: "accessory" | "shield";
+    /** @description Current reward wallet, equipped accessory and shop catalog for the signed-in student. */
+    RewardsStateDto: {
+      equippedAccessory: string;
+      /** Format: int32 */
+      lifetimeStars: number;
+      /** Format: int32 */
+      maxShields: number;
+      /** Format: int32 */
+      shields: number;
+      shopItems: components["schemas"]["RewardItemDto"][];
+      /** Format: int32 */
+      walletStars: number;
+    };
+    /** @enum {string} */
+    RoleDto: "student" | "teacher" | "admin" | "superadmin";
     SendMessageRequest: {
       /** @description 1–2000 characters, after trimming. */
       content: string;
@@ -999,11 +1962,33 @@ export interface components {
      * @enum {string}
      */
     SessionKindDto: "practice" | "lesson" | "ask";
+    SetupRequest: {
+      email: string;
+      nickname: string;
+      password: string;
+      setupToken: string;
+      username: string;
+    };
+    SetupStatusDto: {
+      /** @description Always true on 200: once a superadmin exists the endpoint answers 404 instead. */
+      needed: boolean;
+    };
     /**
      * @description One book passage an answer used. The upstream's `page_url` stays on our server; the browser
      *     fetches the page through `pagePreviewUrl` instead.
      */
     SourceDto: {
+      /** @description Official Kemendikdasmen BSE catalog page URL, when provided by upstream. */
+      bseCatalogUrl?: string | null;
+      /** @description Official Kemendikdasmen BSE PDF URL (`#page=N`), when provided by upstream. */
+      bseUrl?: string | null;
+      /** @description What the figure shows, for its caption and alt text. `null` when it is not a figure. */
+      figureCaption?: string | null;
+      /**
+       * @description `/v1/messages/{messageId}/sources/{number}/figure` when this passage is a figure from the
+       *     book (a diagram or photo), shown in the answer; else `null`.
+       */
+      figureUrl?: string | null;
       isCited: boolean;
       /**
        * Format: int32
@@ -1014,10 +1999,25 @@ export interface components {
       page?: number | null;
       /** @description `/v1/messages/{messageId}/sources/{number}/page` when the page image exists, else `null`. */
       pagePreviewUrl?: string | null;
+      /**
+       * Format: int32
+       * @description When `pagePreviewUrl` serves the whole book (a PDF) rather than one page: the 1-based page
+       *     of that file the source cites. `null` when the preview is the page itself.
+       */
+      previewPage?: number | null;
       section?: string | null;
       title: string;
     };
-    /** @description A whole student, as every auth and `/v1/me` response shows them. No password material, ever. */
+    StudentAssignmentDto: {
+      assignment: components["schemas"]["AssignmentDto"];
+      className: string;
+      progress: components["schemas"]["AssignmentProgressDto"];
+    };
+    StudentAssignmentListDto: {
+      data: components["schemas"]["StudentAssignmentDto"][];
+      nextCursor?: string | null;
+    };
+    /** @description A whole account, as every auth and `/v1/me` response shows them. No password material, ever. */
     StudentDto: {
       /** Format: date-time */
       createdAt: string;
@@ -1025,7 +2025,14 @@ export interface components {
       grade: number;
       /** Format: uuid */
       id: string;
+      /**
+       * @description While true, every route except `GET /v1/me`, `POST /v1/auth/password` and
+       *     `POST /v1/auth/logout` answers 403 `password_change_required`.
+       */
+      mustChangePassword: boolean;
       nickname: string;
+      role: components["schemas"]["RoleDto"];
+      status: components["schemas"]["AccountStatusDto"];
       theme: components["schemas"]["ThemePreferenceDto"];
       username: string;
     };
@@ -1070,6 +2077,18 @@ export interface components {
     SubmitPracticeRequest: {
       answers: components["schemas"]["SubmitAnswerDto"][];
     };
+    TenantDto: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      name: string;
+      slug: string;
+    };
+    TenantListDto: {
+      data: components["schemas"]["TenantDto"][];
+      nextCursor?: string | null;
+    };
     /**
      * @description The colour theme the student chose: `system` follows the device's light/dark setting.
      * @enum {string}
@@ -1110,6 +2129,8 @@ export interface components {
       level: components["schemas"]["MasteryLevelDto"];
       /** Format: int32 */
       masteryPercent: number;
+      /** @description True when a mastered topic has not been practised recently and could use a quick refresh. */
+      needsRefresh: boolean;
       subjectId: string;
       /**
        * Format: int32
@@ -1125,6 +2146,39 @@ export interface components {
      * @enum {string}
      */
     TrendDto: "up" | "down" | "same" | "no_data";
+    /** @description One day in the Monday–Sunday weekly rhythm strip. */
+    WeeklyDayDto: {
+      isActive: boolean;
+      isShielded: boolean;
+      isToday: boolean;
+      /** Format: date */
+      on: string;
+    };
+    /** @description Weekly active-day rhythm target (5 of 7 days in Jakarta time). */
+    WeeklyGoalDto: {
+      achieved: boolean;
+      /** Format: int32 */
+      bonusStars: number;
+      days: components["schemas"]["WeeklyDayDto"][];
+      /** Format: int32 */
+      daysActive: number;
+      /** Format: int32 */
+      targetDays: number;
+    };
+    /** @description One case as the worker reports it. */
+    WorkerCaseDto: {
+      capability: string;
+      caseId: string;
+      category: string;
+      checks: components["schemas"]["EvalCheckDto"][];
+      /** Format: int32 */
+      elapsedMs: number;
+      /** Format: int32 */
+      grade: number;
+      preview: string;
+      reason?: string | null;
+      status: components["schemas"]["EvalCaseStatusDto"];
+    };
   };
   responses: never;
   parameters: never;
@@ -1176,6 +2230,890 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Ready"];
+        };
+      };
+    };
+  };
+  admin_list_engine_keys: {
+    parameters: {
+      query?: {
+        /** @description Only this tenant's keys */
+        tenant?: string;
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EngineKeyListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_engine_key: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateEngineKeyRequest"];
+      };
+    };
+    responses: {
+      /** @description The key, with its plaintext shown this once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedEngineKeyDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description No such tenant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_revoke_engine_key: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The key's id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EngineKeyDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_engine_tenants: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantListDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description engine_access_disabled: no engine admin key on this server */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The engine or its key database is down */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_engine_tenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateTenantRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The slug is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_audit: {
+    parameters: {
+      query?: {
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuditListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Only a superadmin reads the audit trail */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_eval_runs: {
+    parameters: {
+      query?: {
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 20, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_queue_eval_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QueueEvalRunRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description eval_disabled: no eval worker on this server */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description eval_run_active: a run is already queued or running */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_get_eval_run: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The run */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunDetailDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_review_eval_case: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The run */
+        id: string;
+        /** @description The golden case id */
+        caseId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewCaseRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalReviewDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_clear_eval_review: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The run */
+        id: string;
+        /** @description The golden case id */
+        caseId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The review is gone, or there was none */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_users: {
+    parameters: {
+      query?: {
+        /** @description Match username, nickname or email */
+        q?: string;
+        /** @description student, teacher, admin or superadmin */
+        role?: string;
+        /** @description active, pending_setup or disabled */
+        status?: string;
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUserListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateUserRequest"];
+      };
+    };
+    responses: {
+      /** @description The account and its one-time activate code */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedUserDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The username or email is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_patch_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The account */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PatchUserRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUserDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Only one active superadmin would remain */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_issue_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The account */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The plaintext code; it appears in no other response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedCodeDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  activate_account: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ActivateRequest"];
+      };
+    };
+    responses: {
+      /** @description The account, signed in with a session cookie */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unknown username, or a code that is wrong, used or expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Too many failed attempts; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
         };
       };
     };
@@ -1351,7 +3289,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The student, with a fresh session cookie */
+      /** @description The account, with a fresh session cookie */
       200: {
         headers: {
           [name: string]: unknown;
@@ -1368,7 +3306,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorBody"];
         };
       };
-      /** @description Unknown username or wrong password */
+      /** @description Unknown username or email, or wrong password */
       401: {
         headers: {
           [name: string]: unknown;
@@ -1497,6 +3435,64 @@ export interface operations {
       };
       /** @description The username is already taken */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  join_class: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["JoinClassRequest"];
+      };
+    };
+    responses: {
+      /** @description The caller is in the class (joining twice is fine) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JoinedClassDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Only a student joins a class */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description No open class has this code */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -1803,6 +3799,109 @@ export interface operations {
       };
     };
   };
+  eval_worker_claim: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The oldest queued run, now running */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClaimedEvalRunDto"];
+        };
+      };
+      /** @description Nothing is queued */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description eval_disabled */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  eval_worker_finish: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The claimed run */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FinishEvalRunRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvalRunDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The run is not running any more */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   v1_health: {
     parameters: {
       query?: never;
@@ -2094,6 +4193,99 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  my_assignments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Practice assigned to the caller's classes: open ones first, by due date */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentAssignmentListDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  message_source_figure: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The message the source belongs to */
+        messageId: string;
+        /** @description The source's citation number */
+        number: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The figure image bytes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      504: {
         headers: {
           [name: string]: unknown;
         };
@@ -2507,6 +4699,187 @@ export interface operations {
       };
     };
   };
+  equip_accessory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EquipAccessoryRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RewardsStateDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  redeem_reward: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RedeemRewardRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RewardsStateDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  setup_status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupStatusDto"];
+        };
+      };
+      /** @description Setup is finished: a superadmin exists */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  complete_setup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupRequest"];
+      };
+    };
+    responses: {
+      /** @description The first superadmin, signed in with a session cookie */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Wrong or already used setup token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Setup is finished: a superadmin exists */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Too many failed setup attempts; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   list_subjects: {
     parameters: {
       query?: never;
@@ -2620,6 +4993,576 @@ export interface operations {
       };
     };
   };
+  teacher_list_classes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassListDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Students have no classes to teach */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_create_class: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateClassRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_get_class: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The class, its students with their progress, and its assignments */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassDetailDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_create_assignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAssignmentRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssignmentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The subject list could not be read */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_get_assignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description An assignment of the class */
+        assignmentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The assignment and every student's progress on it */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssignmentDetailDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_replace_join_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The class with a new code; the old one stops working */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_add_class_student: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddClassStudentRequest"];
+      };
+    };
+    responses: {
+      /** @description A new student account in the class, with its activation code */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AddedClassStudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The username is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_remove_class_student: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description A student of the class */
+        studentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The student left the class; the account stays */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_issue_student_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description A student of the class */
+        studentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description An activation code for a pending account, or a reset code for an active one */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedCodeDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The account is not a student's */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_class_subjects: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The subjects of the class's grade */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubjectsDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_class_chapters: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description One of our subject ids */
+        subjectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The subject's chapters for the class's grade */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChaptersDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   topic_mastery: {
     parameters: {
       query?: {
@@ -2649,6 +5592,69 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  widget_asset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Asset path under upstream /widget/asset/ */
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The figure asset bytes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      504: {
         headers: {
           [name: string]: unknown;
         };

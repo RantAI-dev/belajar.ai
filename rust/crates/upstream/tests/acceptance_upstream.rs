@@ -53,6 +53,7 @@ fn ask(question: &str, mapel: Option<&str>) -> ChatRequest {
             },
         ],
         mapel: mapel.map(str::to_owned),
+        chapter: None,
     }
 }
 
@@ -61,6 +62,7 @@ fn practice(topic: &str, practice_type: PracticeType, total: u8) -> PracticeRequ
         grade: grade(7),
         topics: vec![topic.to_owned()],
         mapel: Some("IPA".to_owned()),
+        chapter: None,
         practice_type,
         total_questions: total,
     }
@@ -270,11 +272,7 @@ async fn story_practice_has_a_story_on_every_question() {
     let (_fake, client) = default_setup().await;
     let (events, _) = generate(&client, practice("Pemuaian", PracticeType::McqStory, 5)).await;
     let set = result_of(&events);
-    assert!(
-        set.questions
-            .iter()
-            .all(|q| q.kind == QuestionKind::Story && q.story.is_some())
-    );
+    assert!(set.questions.iter().all(|q| q.story.is_some()));
 }
 
 #[tokio::test]

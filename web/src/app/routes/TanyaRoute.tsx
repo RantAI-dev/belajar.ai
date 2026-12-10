@@ -13,6 +13,7 @@ import {
   TanyaScreen,
 } from "../../features/tanya";
 import { useChat } from "../chat";
+import { useSubjectGrid } from "../subjects";
 import { latihanHref } from "./latihanHref";
 import { NotFound } from "./NotFound";
 
@@ -62,6 +63,7 @@ type History = {
 
 function NewConversation() {
   const start = useStartConversation();
+  const { subjects } = useSubjectGrid();
   const [filter, setFilter] = useState<SubjectFilter>("semua");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +112,7 @@ function NewConversation() {
       view={{
         ...TANYA_EMPTY,
         filter,
+        filterSubjects: subjects.map((s) => s.id),
         busy: sending,
         messages: error === null ? [] : [{ id: "start-error", kind: "error", text: error }],
       }}

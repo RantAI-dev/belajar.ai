@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
-import { paintFor, subjectById } from "./subjects";
+import { paintFor } from "./subjects";
 
 const SUN = "var(--color-sun)";
 
@@ -126,8 +126,7 @@ export type SubjectIconProps = {
 };
 
 export function SubjectIcon({ subjectId, size = 42, framed = false, className }: SubjectIconProps) {
-  const subject = subjectById(subjectId);
-  const paint = paintFor(subject?.id);
+  const paint = paintFor(subjectId);
   const color = paint.color;
   const tint = paint.edge;
   const svg = (

@@ -28,12 +28,15 @@ pub struct ProgressWindows {
     pub activity: Window,
 }
 
-/// One practised topic: all-time answers (the `topic_mastery` row) and this and last week's.
+/// One practised topic: all-time answers (`topic_mastery`), rolling last-10 answers (`recent`),
+/// and this and last week's answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TopicProgress {
     pub subject_id: String,
     pub topic: String,
     pub total: Tally,
+    /// Up to the 10 most recent answers on this topic; when empty, callers fall back to `total`.
+    pub recent: Tally,
     pub this_week: Tally,
     pub last_week: Tally,
     pub last_practiced_at: Option<DateTime<Utc>>,
@@ -89,6 +92,15 @@ pub struct RecentSession {
 pub struct ProgressData {
     pub stars_total: u32,
     pub stars_this_week: u32,
+    pub spent_stars: u32,
+    pub equipped_accessory: String,
+    pub owned_items: BTreeSet<String>,
+    pub streak_shields: u8,
+    pub shielded_days: BTreeSet<NaiveDate>,
+    pub questions_asked_total: u32,
+    pub perfect_sets_total: u32,
+    pub daily_sweeps_total: u32,
+    pub comebacks_total: u32,
     pub answers_total: Tally,
     pub answers_this_week: Tally,
     /// Every Jakarta date the student did anything (the same rule the home streak uses).

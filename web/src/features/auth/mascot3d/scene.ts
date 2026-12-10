@@ -31,12 +31,16 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { MASCOT_FACES } from "../../../ui";
+import { MASCOT_FACES, type MascotAccessory } from "../../../ui";
+import { createAccessoryRig } from "./accessories";
 import { FACE_W, type FacePaint, paintFace } from "./face";
 import { fieldPoint, type Live, poseInput } from "./live";
 import { type Arm3d, decidePose, isSleeping, type Outcome, type Reaction } from "./pose";
 
-export type MascotScene = { readonly dispose: () => void };
+export type MascotScene = {
+  readonly dispose: () => void;
+  readonly setAccessory: (accessory: MascotAccessory) => void;
+};
 export type SceneHost = {
   /** The stage the canvas fills; it is sized and observed from here. */
   readonly container: HTMLElement;
@@ -44,6 +48,7 @@ export type SceneHost = {
   /** A click, Enter or Space on the mascot. */
   readonly onPoke: () => void;
   readonly label: string;
+  readonly accessory?: MascotAccessory;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -223,6 +228,24 @@ export function mountMascotScene(host: SceneHost): MascotScene | null {
   tip.position.y = -0.5;
   tassel.add(hang, tip);
 
+  const accessories = createAccessoryRig({
+    char,
+    head,
+    cap,
+    initial: host.accessory ?? "default",
+    paint: {
+      frame: facePaint.ink,
+      lens: paint.snow,
+      scarf: token("oops"),
+      sun: token("sun"),
+      sunEdge: token("sun-edge"),
+      primary: token("primary"),
+      primaryEdge: token("primary-edge"),
+      gemPink: token("brand-pink"),
+      gemTeal: token("brand-teal"),
+    },
+  });
+
   // Two stubby arms.
   const armMat = new MeshStandardMaterial({ color: paint.arm, roughness: 0.5 });
   const handGeo = new SphereGeometry(1, 32, 24);
@@ -304,12 +327,18 @@ export function mountMascotScene(host: SceneHost): MascotScene | null {
   // Hover and click by ray casting onto the mascot.
   const ray = new Raycaster();
   const ndc = new Vector2();
-  const hitables = [body, armL, armR, board, skull];
+  const hitables: Object3D[] = [body, armL, armR, board, skull, ...accessories.hitables];
+  const isVisible = (o: Object3D | null): boolean => {
+    for (let cur = o; cur !== null; cur = cur.parent) {
+      if (!cur.visible) return false;
+    }
+    return true;
+  };
   const hit = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObjects(hitables, false).length > 0;
+    return ray.intersectObjects(hitables, false).some((i) => isVisible(i.object));
   };
   const onMove = (e: PointerEvent) => {
     const h = hit(e);
@@ -442,6 +471,7 @@ export function mountMascotScene(host: SceneHost): MascotScene | null {
     ta = clamp(ta + tav * dt, -0.9, 0.9);
     tassel.rotation.z = ta + 0.1;
     tassel.rotation.x = Math.sin(t * 1.3) * 0.06 + ta * 0.3;
+    accessories.update(t, cap.rotation.z, ta);
 
     if (t > nextBlink) {
       blinkT = 0.16;
@@ -519,6 +549,7 @@ export function mountMascotScene(host: SceneHost): MascotScene | null {
   run();
 
   return {
+    setAccessory: accessories.apply,
     dispose: () => {
       cancelAnimationFrame(frameId);
       sizes.disconnect();

@@ -282,7 +282,15 @@ async fn a_state_mismatch_is_rejected_before_the_code_is_used(pool: PgPool) {
         &fake.claims("sub-1", "A", &started.nonce),
         Signer::Published,
     );
-    let forged = format!("x{}", &started.state[1..]);
+    // Swap the first character for a different one: a fixed "x" equals a state that starts with
+    // "x" (1 in 64 runs), which made this test fail at random.
+    let first = if started.state.starts_with('x') {
+        'y'
+    } else {
+        'x'
+    };
+    let forged = format!("{first}{}", &started.state[1..]);
+    assert_ne!(forged, started.state);
     let res = callback(
         &app,
         &format!("code={code}&state={forged}"),

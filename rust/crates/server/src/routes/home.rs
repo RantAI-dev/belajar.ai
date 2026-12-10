@@ -7,6 +7,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use belajar_core::calendar;
+use belajar_core::rewards::{DEFAULT_ACCESSORY, level_for_stars};
 use belajar_ports::home::{ContinueItem, HomeData, MissionKind};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -75,7 +76,13 @@ pub struct HomeDto {
     pub nickname: String,
     pub grade: u8,
     pub stars: u32,
+    pub lifetime_stars: u32,
+    pub level: u8,
+    pub level_title: String,
     pub streak_days: u32,
+    pub streak_shields: u8,
+    pub equipped_accessory: String,
+    pub daily_sweep_completed: bool,
     pub missions: Vec<MissionDto>,
     pub continue_learning: Vec<ContinueItemDto>,
 }
@@ -130,11 +137,23 @@ pub(crate) async fn get_home(
         Err(err) => return store_errors::into_response(err, &id.0),
     };
 
+    let lvl = level_for_stars(data.lifetime_stars);
+    let equipped_accessory = if data.equipped_accessory.is_empty() {
+        DEFAULT_ACCESSORY.to_owned()
+    } else {
+        data.equipped_accessory.clone()
+    };
     let body = HomeDto {
         nickname: account.nickname,
         grade: account.grade.get(),
         stars: data.stars,
+        lifetime_stars: data.lifetime_stars,
+        level: lvl.level,
+        level_title: lvl.title.to_owned(),
         streak_days: data.streak_days,
+        streak_shields: data.streak_shields,
+        equipped_accessory,
+        daily_sweep_completed: data.daily_sweep_completed,
         missions: MissionKind::ALL
             .iter()
             .map(|&kind| mission(kind, &data))
@@ -159,10 +178,8 @@ mod tests {
 
     fn home_data(counts: MissionCounts) -> HomeData {
         HomeData {
-            stars: 0,
-            streak_days: 0,
             mission_counts: counts,
-            continue_learning: Vec::new(),
+            ..HomeData::default()
         }
     }
 

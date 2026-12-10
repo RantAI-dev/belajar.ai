@@ -1,9 +1,10 @@
-import type { MasteryLevel } from "../../ui";
+import type { MascotAccessory, MasteryLevel } from "../../ui";
 
 export type Period = "week" | "all";
 export type ActivityRange = 7 | 30;
 export type Trend = "up" | "down" | "same" | "no_data";
 export type SessionKind = "practice" | "lesson" | "ask";
+export type ProgresTab = "progres" | "lencana" | "lemari";
 
 /** One headline number. `hint` says what it means in a child's words. */
 export type StatTile = {
@@ -11,6 +12,54 @@ export type StatTile = {
   readonly label: string;
   readonly value: string;
   readonly hint: string;
+};
+
+export type LevelView = {
+  readonly level: number;
+  readonly title: string;
+  readonly lifetimeStars: number;
+  readonly walletStars: number;
+  readonly nextLevel: number | null;
+  readonly nextTitle: string | null;
+  readonly nextThreshold: number | null;
+  readonly starsToNext: number;
+  readonly progressPercent: number;
+};
+
+export type WeeklyDayView = {
+  readonly on: string;
+  readonly label: string;
+  readonly isActive: boolean;
+  readonly isShielded: boolean;
+  readonly isToday: boolean;
+};
+
+export type WeeklyGoalView = {
+  readonly targetDays: number;
+  readonly daysActive: number;
+  readonly bonusStars: number;
+  readonly achieved: boolean;
+  readonly days: readonly WeeklyDayView[];
+};
+
+export type BadgeView = {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly current: number;
+  readonly target: number;
+  readonly earned: boolean;
+  readonly percent: number;
+};
+
+export type ShopItemView = {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly kind: "accessory" | "shield";
+  readonly cost: number;
+  readonly owned: boolean;
+  readonly equipped: boolean;
 };
 
 export type TopicRow = {
@@ -27,6 +76,8 @@ export type TopicRow = {
   readonly trendDetail: string;
   /** A kind sentence for this topic, never a scolding one. */
   readonly encouragement: string;
+  /** True when a mastered topic has not been practised in >= 14 days. */
+  readonly needsRefresh: boolean;
   /** Starts a Latihan on this topic in one tap. */
   readonly practiceHref: string;
 };
@@ -48,6 +99,7 @@ export type SubjectBlock = {
   readonly level: MasteryLevel;
   readonly percent: number;
   readonly attempts: number;
+  readonly masteredCount: number;
   /** "2 bab selesai dari 3 yang dimulai". */
   readonly lessonsLabel: string;
   readonly topics: readonly TopicRow[];
@@ -97,6 +149,14 @@ export type ProgresView = {
   readonly isEmpty: boolean;
   /** "16–22 November". */
   readonly weekLabel: string;
+  readonly streakDays: number;
+  readonly shields: number;
+  readonly maxShields: number;
+  readonly equippedAccessory: MascotAccessory;
+  readonly level: LevelView;
+  readonly weeklyGoal: WeeklyGoalView;
+  readonly badges: readonly BadgeView[];
+  readonly shopItems: readonly ShopItemView[];
   readonly cheer: Readonly<Record<Period, string>>;
   readonly summary: Readonly<Record<Period, readonly StatTile[]>>;
   readonly practiceAgain: readonly TopicRow[];

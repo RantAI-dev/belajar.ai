@@ -169,16 +169,14 @@ async fn a_mixed_set_carries_every_kind_and_stories_have_their_text(pool: PgPool
         .collect();
     assert!(kinds.contains(&"single"));
     assert!(kinds.contains(&"multiple"));
-    assert!(kinds.contains(&"story"));
+    let stories: Vec<&str> = questions
+        .iter()
+        .filter_map(|q| q["story"].as_str())
+        .collect();
+    assert!(!stories.is_empty(), "a mixed set includes story scenarios");
+    assert!(stories.iter().all(|s| !s.is_empty()));
     for (index, question) in questions.iter().enumerate() {
         assert_eq!(question["number"], (index + 1) as u64);
-        let story = match question["kind"].as_str().unwrap() {
-            "story" => question["story"]
-                .as_str()
-                .expect("a story question has its story"),
-            _ => continue,
-        };
-        assert!(!story.is_empty());
     }
 }
 

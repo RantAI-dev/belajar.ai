@@ -19,11 +19,12 @@ export type PathsWith<M extends Method> = {
 
 export type Operation<P extends keyof paths, M extends Method> = NonNullable<paths[P][M]>;
 
+/** The JSON an operation takes; `undefined` for one that takes no body (e.g. issuing a code). */
 export type RequestBody<O> = O extends {
   requestBody: { content: { "application/json": infer B } };
 }
   ? B
-  : never;
+  : undefined;
 
 type JsonOf<R> = R extends { content: { "application/json": infer T } } ? T : undefined;
 

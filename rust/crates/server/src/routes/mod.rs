@@ -1,4 +1,7 @@
+pub(crate) mod activation;
+pub(crate) mod admin;
 pub(crate) mod auth;
+pub(crate) mod eval_worker;
 pub(crate) mod google_auth;
 pub(crate) mod google_signup;
 pub(crate) mod health;
@@ -9,11 +12,15 @@ pub(crate) mod openapi;
 pub(crate) mod practice;
 pub(crate) mod progress;
 pub(crate) mod progress_dto;
+pub(crate) mod rewards;
 pub(crate) mod root;
+pub(crate) mod setup;
+pub(crate) mod subject_catalog;
 pub(crate) mod subjects;
 pub(crate) mod tanya;
 pub(crate) mod tanya_messages;
 pub(crate) mod tanya_pages;
+pub(crate) mod teacher;
 
 use axum::Router;
 use axum::extract::Extension;
@@ -59,9 +66,20 @@ pub fn v1() -> Router<AppState> {
             "/messages/{message_id}/sources/{number}/page",
             get(tanya_pages::message_source_page),
         )
+        .route(
+            "/messages/{message_id}/sources/{number}/figure",
+            get(tanya_pages::message_source_figure),
+        )
+        .route("/widget/asset/{*path}", get(tanya_pages::widget_asset))
         .merge(auth::routes())
+        .merge(activation::routes())
+        .merge(setup::routes())
+        .merge(admin::routes())
+        .merge(eval_worker::routes())
+        .merge(teacher::routes())
         .merge(google_auth::routes())
         .merge(practice::routes())
+        .merge(rewards::routes())
         .fallback(not_found)
 }
 

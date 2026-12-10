@@ -10,7 +10,7 @@ import {
   paintFor,
   StarRating,
   Stepper,
-  subjectById,
+  subjectOrDynamic,
   ToggleChip,
 } from "../../ui";
 import { ChatThread, Composer, type TanyaMessage } from "../tanya";
@@ -123,8 +123,8 @@ function Celebration({ result, bestStars }: Pick<LessonScreenProps, "result" | "
 }
 
 export function LessonScreen(p: LessonScreenProps) {
-  const subject = subjectById(p.subjectId);
-  const paint = paintFor(subject?.id);
+  const subject = subjectOrDynamic(p.subjectId);
+  const paint = paintFor(subject.id);
   const at = stepIndex(p.step);
   const idle = !p.busy && !p.loading;
   return (
@@ -135,7 +135,7 @@ export function LessonScreen(p: LessonScreenProps) {
           className="inline-flex min-h-12 items-center gap-2 self-start rounded-chip pr-3 text-[16px] font-extrabold"
         >
           <ArrowLeftIcon size={20} />
-          Peta {subject?.name ?? "belajar"}
+          Peta {subject.name}
         </AppLink>
         <h1 className="m-0 font-display text-[26px] font-semibold leading-tight sm:text-[30px]">
           {p.chapterTitle}

@@ -13,6 +13,7 @@ belajar-core = { workspace = true }
 belajar-ports = { workspace = true }
 async-trait = { workspace = true }
 bytes = { workspace = true }
+chrono = { workspace = true }
 eventsource-stream = { workspace = true }
 futures = { workspace = true }
 reqwest = { workspace = true }
@@ -21,6 +22,7 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
 belajar-fake-upstream = { workspace = true }

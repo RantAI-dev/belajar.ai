@@ -12,7 +12,11 @@ export const sourceFromDto = (messageId: string, s: SourceDto): BookSource => {
     .filter((p) => p !== null && p !== "")
     .join(" · ");
   const url = s.pagePreviewUrl ?? null;
+  const filePage = s.previewPage ?? null;
   const section = s.section ?? "";
+  const figureUrl = s.figureUrl ?? null;
+  const bseUrl = s.bseUrl ?? null;
+  const bseCatalogUrl = s.bseCatalogUrl ?? null;
   return {
     id: `${messageId}-${s.number}`,
     number: s.number,
@@ -21,7 +25,13 @@ export const sourceFromDto = (messageId: string, s: SourceDto): BookSource => {
     title,
     book: s.title,
     ...(section === "" ? {} : { section }),
-    ...(url === null ? {} : { imageUrl: url, fullPageHref: url }),
+    ...(url === null ? {} : { fileUrl: url }),
+    // A whole-book PDF cannot be an <img>: the preview draws a page sketch instead.
+    ...(url !== null && filePage === null ? { imageUrl: url } : {}),
+    ...(url !== null && filePage !== null ? { filePage } : {}),
+    ...(figureUrl === null ? {} : { figure: { url: figureUrl, caption: s.figureCaption ?? "" } }),
+    ...(bseUrl === null ? {} : { bseUrl }),
+    ...(bseCatalogUrl === null ? {} : { bseCatalogUrl }),
   };
 };
 

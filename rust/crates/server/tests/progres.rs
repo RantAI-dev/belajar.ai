@@ -477,3 +477,130 @@ async fn progress_needs_a_session(pool: PgPool) {
     assert_eq!(res.status, StatusCode::UNAUTHORIZED);
     assert_eq!(res.body["error"]["code"], "unauthenticated");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn rolling_mastery_recovers_from_early_mistakes_and_flags_stale_topics(pool: PgPool) {
+    let app = app(pool.clone()).await;
+    let cookie = app.student("budi").await;
+    let budi = student_id(&pool, "budi").await;
+
+    // Early struggle (1/5), followed by two perfect sets (5/5, 5/5): cumulative is 11/15 (73%),
+    // but rolling last-10 is 10/10 (100% -> mastered).
+    practice(
+        &pool,
+        budi,
+        "mtk",
+        "Bilangan Bulat",
+        (1, 5),
+        "2026-11-10T03:00:00Z",
+    )
+    .await;
+    practice(
+        &pool,
+        budi,
+        "mtk",
+        "Bilangan Bulat",
+        (5, 5),
+        "2026-11-17T03:00:00Z",
+    )
+    .await;
+    practice(
+        &pool,
+        budi,
+        "mtk",
+        "Bilangan Bulat",
+        (5, 5),
+        "2026-11-18T03:00:00Z",
+    )
+    .await;
+    // A mastered topic untouched for 20 days asks for a gentle refresh.
+    practice(&pool, budi, "ipa", "Gaya", (5, 5), "2026-10-25T03:00:00Z").await;
+
+    let res = app.get("/v1/progress", Some(&cookie)).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text);
+    let mtk_topic = &res.body["subjects"][1]["topics"][0];
+    assert_eq!(mtk_topic["topic"], "Bilangan Bulat");
+    assert_eq!(mtk_topic["masteryPercent"], 100);
+    assert_eq!(mtk_topic["level"], "mastered");
+    assert_eq!(mtk_topic["needsRefresh"], false);
+
+    let ipa_topic = &res.body["subjects"][0]["topics"][0];
+    assert_eq!(ipa_topic["topic"], "Gaya");
+    assert_eq!(ipa_topic["level"], "mastered");
+    assert_eq!(ipa_topic["needsRefresh"], true);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn redeeming_rewards_and_equipping_accessories_preserve_level_and_isolate_students(
+    pool: PgPool,
+) {
+    let app = app(pool.clone()).await;
+    let budi_cookie = app.student("budi").await;
+    let siti_cookie = app.student("siti").await;
+    let budi = student_id(&pool, "budi").await;
+
+    // Give Budi 75 stars (Lv. 2 Penjelajah Cilik: 50..120).
+    practice(&pool, budi, "ipa", "Kalor", (5, 5), "2026-11-17T03:00:00Z").await;
+    practice(&pool, budi, "ipa", "Kalor", (5, 5), "2026-11-18T03:00:00Z").await;
+    practice(&pool, budi, "ipa", "Kalor", (5, 5), "2026-11-19T03:00:00Z").await;
+
+    // Cannot equip an accessory not yet owned.
+    let unowned = app
+        .patch(
+            "/v1/rewards/equip",
+            json!({ "accessory": "glasses" }),
+            Some(&budi_cookie),
+        )
+        .await;
+    assert_eq!(unowned.status, StatusCode::CONFLICT);
+
+    // Redeem Kacamata Ilmuwan (30 stars): wallet drops 75 -> 45, lifetime stays 75, auto-equipped.
+    let redeemed = app
+        .post(
+            "/v1/rewards/redeem",
+            json!({ "itemId": "glasses" }),
+            Some(&budi_cookie),
+        )
+        .await;
+    assert_eq!(redeemed.status, StatusCode::OK, "{}", redeemed.text);
+    assert_eq!(redeemed.body["lifetimeStars"], 75);
+    assert_eq!(redeemed.body["walletStars"], 45);
+    assert_eq!(redeemed.body["equippedAccessory"], "glasses");
+
+    // Redeem 1 Streak Shield (40 stars): wallet drops 45 -> 5, shields = 1.
+    let shield = app
+        .post(
+            "/v1/rewards/redeem",
+            json!({ "itemId": "shield" }),
+            Some(&budi_cookie),
+        )
+        .await;
+    assert_eq!(shield.status, StatusCode::OK, "{}", shield.text);
+    assert_eq!(shield.body["walletStars"], 5);
+    assert_eq!(shield.body["shields"], 1);
+
+    // Not enough stars for another shield (40 stars).
+    let poor = app
+        .post(
+            "/v1/rewards/redeem",
+            json!({ "itemId": "shield" }),
+            Some(&budi_cookie),
+        )
+        .await;
+    assert_eq!(poor.status, StatusCode::CONFLICT);
+
+    // Progress still reports Lv. 2 (75 lifetime stars) even though wallet is 5.
+    let prog = app.get("/v1/progress", Some(&budi_cookie)).await;
+    assert_eq!(prog.status, StatusCode::OK);
+    assert_eq!(prog.body["level"]["level"], 2);
+    assert_eq!(prog.body["level"]["lifetimeStars"], 75);
+    assert_eq!(prog.body["level"]["walletStars"], 5);
+    assert_eq!(prog.body["equippedAccessory"], "glasses");
+    assert_eq!(prog.body["shields"], 1);
+
+    // Siti is unaffected by Budi's unlocks and shields.
+    let siti_prog = app.get("/v1/progress", Some(&siti_cookie)).await;
+    assert_eq!(siti_prog.status, StatusCode::OK);
+    assert_eq!(siti_prog.body["equippedAccessory"], "default");
+    assert_eq!(siti_prog.body["shields"], 0);
+}

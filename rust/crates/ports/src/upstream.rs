@@ -82,6 +82,8 @@ pub struct ChatRequest {
     pub messages: Vec<ChatMessage>,
     /// Restrict retrieval to one subject (the upstream's `Mapel::name`), or all of them.
     pub mapel: Option<String>,
+    /// Restrict retrieval to one chapter id (from `GET /api/v1/mapel/chapters`), when in a lesson.
+    pub chapter: Option<String>,
 }
 
 /// A book passage an answer used. `page_url` is the upstream's signed URL: it is fetched by the
@@ -93,9 +95,23 @@ pub struct Source {
     pub title: String,
     pub section: Option<String>,
     pub document_id: String,
+    /// 1-based page number to show the student (`display_page` when upstream provides it).
     pub page: Option<u32>,
     pub cited: bool,
     pub page_url: Option<String>,
+    /// The upstream's signed URL of the figure (a diagram or photo) this passage is, when it is
+    /// one. Fetched by the server like `page_url`; older stored messages have none.
+    #[serde(default)]
+    pub figure_url: Option<String>,
+    /// What the figure shows, in words: its caption and alt text.
+    #[serde(default)]
+    pub figure_caption: Option<String>,
+    /// Official Kemendikdasmen BSE PDF URL (`#page=N`), when provided by upstream.
+    #[serde(default)]
+    pub bse_url: Option<String>,
+    /// Official Kemendikdasmen BSE catalog page URL, when provided by upstream.
+    #[serde(default)]
+    pub bse_catalog_url: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -129,6 +145,8 @@ pub struct PracticeRequest {
     /// One or more topics; the upstream receives `topic` for one and `topics` for several.
     pub topics: Vec<String>,
     pub mapel: Option<String>,
+    /// Optional chapter id (from `GET /api/v1/mapel/chapters`) to lock retrieval to one chapter.
+    pub chapter: Option<String>,
     pub practice_type: PracticeType,
     /// 5, 10 or 15 (validated by the server before calling).
     pub total_questions: u8,
@@ -154,12 +172,11 @@ pub struct PracticeProgress {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QuestionKind {
-    /// Exactly one correct option.
+    /// Exactly one correct option (may also carry a `story`/`scenario`).
+    #[serde(alias = "story")]
     Single,
-    /// One or more correct options; the student must pick all of them.
+    /// One or more correct options; the student must pick all of them (may also carry a `story`/`scenario`).
     Multiple,
-    /// A single-answer question with a short story before the stem.
-    Story,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

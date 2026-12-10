@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { cx } from "./cx";
 import { MascotIcon, type MascotIconKind } from "./mascot/MascotIcon";
 
@@ -15,7 +15,8 @@ export type ChatBubbleProps =
       readonly children?: ReactNode;
     };
 
-function TypingDots() {
+/** Three bouncing dots: something is on its way. */
+export function TypingDots() {
   return (
     <span className="inline-flex items-center gap-1.5 py-1" aria-hidden="true">
       {[0, 1, 2].map((i) => (
@@ -39,7 +40,8 @@ export function ChatBubble(props: ChatBubbleProps) {
     );
   }
   const { avatar = "assistant", variant = "grounded", streaming = false, children } = props;
-  const empty = children === undefined || children === null || children === "";
+  // toArray drops null, false and undefined: a bubble whose parts all render nothing is empty.
+  const empty = Children.toArray(children).every((c) => c === "");
   return (
     <div className="flex items-start gap-3">
       <MascotIcon kind={avatar} size={48} className="max-sm:size-10" />

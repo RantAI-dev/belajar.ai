@@ -44,13 +44,18 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use belajar_ports::clock::{Clock, SystemClock};
+use belajar_ports::engine_admin::EngineAdmin;
 use belajar_ports::upstream::Upstream;
-use belajar_server::config::GoogleConfig;
+use belajar_server::config::{GoogleConfig, Secret};
 use belajar_server::{Config, Deps, app, upstream_stub::UpstreamStub};
 use belajar_store_pg::Db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
+use sqlx::PgPool;
 use tower::ServiceExt;
+
+/// The eval worker's bearer token in every test app.
+pub const EVAL_WORKER_TOKEN: &str = "test-eval-worker-token";
 
 fn test_config() -> Config {
     Config {
@@ -61,6 +66,8 @@ fn test_config() -> Config {
         upstream_url: None,
         upstream_keys: None,
         upstream_timeout_ms: 60_000,
+        engine_admin_key: None,
+        eval_worker_token: Some(Secret::new(EVAL_WORKER_TOKEN.to_owned())),
         google: None,
     }
 }
@@ -85,6 +92,29 @@ impl TestApp {
         Self::build(pool, config, Arc::new(UpstreamStub), Arc::new(SystemClock))
     }
 
+    /// The same, serving the built web app from `web_dir`.
+    pub async fn with_web_dir(pool: sqlx::PgPool, web_dir: std::path::PathBuf) -> TestApp {
+        let config = Config {
+            web_dir,
+            ..test_config()
+        };
+        Self::build(pool, config, Arc::new(UpstreamStub), Arc::new(SystemClock))
+    }
+
+    /// The same, with belajar-engine's admin API behind `engine_admin` (usually a fake).
+    pub async fn with_engine_admin(
+        pool: sqlx::PgPool,
+        engine_admin: Arc<dyn EngineAdmin>,
+    ) -> TestApp {
+        Self::build_with(
+            pool,
+            test_config(),
+            Arc::new(UpstreamStub),
+            Arc::new(SystemClock),
+            Some(engine_admin),
+        )
+    }
+
     /// The same with a chosen upstream and clock.
     pub async fn with_parts(
         pool: sqlx::PgPool,
@@ -100,6 +130,16 @@ impl TestApp {
         upstream: Arc<dyn Upstream>,
         clock: Arc<dyn Clock>,
     ) -> TestApp {
+        Self::build_with(pool, config, upstream, clock, None)
+    }
+
+    fn build_with(
+        pool: sqlx::PgPool,
+        config: Config,
+        upstream: Arc<dyn Upstream>,
+        clock: Arc<dyn Clock>,
+        engine_admin: Option<Arc<dyn EngineAdmin>>,
+    ) -> TestApp {
         TestApp {
             router: app(
                 config,
@@ -107,6 +147,7 @@ impl TestApp {
                     db: Db::from_pool(pool),
                     upstream,
                     clock,
+                    engine_admin,
                 },
             ),
         }
@@ -175,6 +216,38 @@ impl TestApp {
             Some(body.to_string()),
             cookie,
             &[],
+        )
+        .await
+    }
+
+    pub async fn put(&self, path: &str, body: Value, cookie: Option<&str>) -> TestResponse {
+        self.call(
+            Method::PUT,
+            path,
+            Some("application/json"),
+            Some(body.to_string()),
+            cookie,
+            &[],
+        )
+        .await
+    }
+
+    /// A JSON request as the eval worker: `Authorization: Bearer <token>`, no cookie.
+    pub async fn worker(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        token: &str,
+    ) -> TestResponse {
+        let auth = format!("Bearer {token}");
+        self.call(
+            method,
+            path,
+            body.as_ref().map(|_| "application/json"),
+            body.map(|b| b.to_string()),
+            None,
+            &[("authorization", auth.as_str())],
         )
         .await
     }
@@ -303,4 +376,36 @@ impl TestResponse {
             .and_then(|v: &HeaderValue| v.to_str().ok())
             .map(str::to_owned)
     }
+}
+
+/// The password every harness account uses.
+pub const PASSWORD: &str = "rahasia-123";
+
+/// Runs the startup step the real binary runs, and returns the one-time token it would log.
+pub async fn bootstrap_token(pool: &PgPool) -> String {
+    let db = Db::from_pool(pool.clone());
+    belajar_server::bootstrap::ensure_bootstrap_token(&db)
+        .await
+        .expect("the token is written on a fresh database")
+        .expect("no superadmin exists yet")
+}
+
+pub fn setup_body(token: &str) -> Value {
+    json!({
+        "setupToken": token,
+        "username": "owner",
+        "email": "Owner@Example.com",
+        "nickname": "Pemilik",
+        "password": PASSWORD,
+    })
+}
+
+/// Creates the first superadmin and returns its session cookie and id.
+pub async fn setup_superadmin(app: &TestApp, pool: &PgPool) -> (String, String) {
+    let token = bootstrap_token(pool).await;
+    let res = app.post("/v1/setup", setup_body(&token), None).await;
+    assert_eq!(res.status, StatusCode::CREATED, "setup: {}", res.text);
+    let cookie = res.cookie().expect("setup signs the superadmin in");
+    let id = res.body["id"].as_str().unwrap().to_owned();
+    (cookie, id)
 }

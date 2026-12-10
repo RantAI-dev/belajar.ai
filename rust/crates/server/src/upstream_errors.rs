@@ -13,6 +13,8 @@ pub fn api_error(err: &UpstreamError, request_id: &str) -> ApiError {
         UpstreamError::NotConfigured { .. } | UpstreamError::Unavailable(_) => {
             ErrorCode::Unavailable
         }
+        // The engine answers 503 when a dependency behind it is down: retrying may work.
+        UpstreamError::Failed { status: 503, .. } => ErrorCode::Unavailable,
         UpstreamError::Timeout => ErrorCode::Timeout,
         UpstreamError::Failed { .. } | UpstreamError::Protocol(_) => ErrorCode::UpstreamFailed,
     };
@@ -52,6 +54,13 @@ mod tests {
                     detail: "secret detail".into(),
                 },
                 "upstream_failed",
+            ),
+            (
+                UpstreamError::Failed {
+                    status: 503,
+                    detail: "retrieval degraded".into(),
+                },
+                "unavailable",
             ),
             (
                 UpstreamError::Protocol("bad json".into()),

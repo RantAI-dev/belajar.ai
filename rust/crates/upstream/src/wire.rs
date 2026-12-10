@@ -5,8 +5,10 @@
 //! The upstream mixes naming styles where its real API does (`documentId` camelCase beside
 //! `page_url` snake_case); the tests pin those exact spellings.
 
+use std::collections::BTreeMap;
+
 use belajar_ports::upstream::{
-    ChatEvent, ChatOutcome, ChatRequest, ChatRole, Mapel, PracticeAnswer, PracticeEvent,
+    Chapter, ChatEvent, ChatOutcome, ChatRequest, ChatRole, Mapel, PracticeAnswer, PracticeEvent,
     PracticeOption, PracticeProgress, PracticeQuestion, PracticeRequest, PracticeSet,
     PracticeStage, PracticeType, QuestionKind, QuestionScore, Source, UpstreamError,
 };
@@ -46,6 +48,59 @@ impl MapelResponseWire {
     }
 }
 
+// ===== chapters =====================================================================================================
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChapterWire {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    number: Option<u32>,
+    title: String,
+    #[serde(default)]
+    document_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct ChaptersResponseWire {
+    #[serde(default)]
+    data: Vec<ChapterWire>,
+}
+
+impl ChaptersResponseWire {
+    pub(crate) fn into_chapters(self) -> Vec<Chapter> {
+        self.data
+            .into_iter()
+            .enumerate()
+            .map(|(index, wire)| {
+                let seq = (index + 1) as u32;
+                let id = wire
+                    .id
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| {
+                        let doc_prefix: String = wire
+                            .document_id
+                            .as_deref()
+                            .unwrap_or_default()
+                            .chars()
+                            .filter(|c| c.is_ascii_alphanumeric())
+                            .take(8)
+                            .collect();
+                        let num = wire.number.unwrap_or(seq);
+                        (!doc_prefix.is_empty()).then(|| format!("{doc_prefix}-bab-{num}"))
+                    })
+                    .unwrap_or_else(|| format!("bab-{seq}"));
+                Chapter {
+                    id,
+                    number: seq,
+                    title: wire.title,
+                }
+            })
+            .collect()
+    }
+}
+
 // ===== chat request =================================================================================================
 
 #[derive(Debug, Serialize)]
@@ -54,7 +109,10 @@ pub(crate) struct ChatBody {
     stream: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     mapel: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<String>,
     sources: &'static str,
+    inline_figures: bool,
 }
 
 impl ChatBody {
@@ -70,7 +128,9 @@ impl ChatBody {
                 .collect(),
             stream: true,
             mapel: request.mapel.clone(),
+            chapter: request.chapter.clone(),
             sources: "cited",
+            inline_figures: true,
         }
     }
 }
@@ -132,10 +192,24 @@ pub(crate) struct SourceWire {
     #[allow(non_snake_case, reason = "the upstream's own field name on the wire")]
     documentId: String,
     page: Option<u32>,
+    /// 1-based page number sent by Elise prod alongside 0-based `page`.
+    #[serde(default)]
+    display_page: Option<u32>,
     #[serde(default)]
     number: u32,
     cited: bool,
     page_url: Option<String>,
+    // Absent from an upstream that returns no figures.
+    #[serde(default)]
+    figure_url: Option<String>,
+    #[serde(default)]
+    figure_caption: Option<String>,
+    /// Official Kemendikdasmen BSE PDF URL (`#page=N`).
+    #[serde(default)]
+    bse_url: Option<String>,
+    /// Official Kemendikdasmen BSE catalog page URL.
+    #[serde(default)]
+    bse_catalog_url: Option<String>,
 }
 
 impl SourceWire {
@@ -145,9 +219,14 @@ impl SourceWire {
             title: self.title,
             section: self.section,
             document_id: self.documentId,
-            page: self.page,
+            // Prefer 1-based `display_page` when present (Elise's `page` is 0-based).
+            page: self.display_page.or(self.page),
             cited: self.cited,
             page_url: self.page_url,
+            figure_url: self.figure_url,
+            figure_caption: self.figure_caption,
+            bse_url: self.bse_url,
+            bse_catalog_url: self.bse_catalog_url,
         }
     }
 }
@@ -162,6 +241,8 @@ pub(crate) struct GenerateBody {
     topics: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mapel: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<String>,
     practice_type: &'static str,
     total_questions: u8,
     stream: bool,
@@ -178,6 +259,7 @@ impl GenerateBody {
             topic,
             topics,
             mapel: request.mapel.clone(),
+            chapter: request.chapter.clone(),
             practice_type: practice_type_name(request.practice_type),
             total_questions: request.total_questions,
             stream: true,
@@ -199,22 +281,26 @@ fn practice_type_name(practice_type: PracticeType) -> &'static str {
 #[derive(Debug, Deserialize)]
 pub(crate) struct ProgressWire {
     stage: String,
+    #[serde(default)]
     delivered: u32,
+    #[serde(default)]
     total: u32,
+    #[serde(default)]
     elapsed_s: f64,
 }
 
 impl ProgressWire {
-    fn into_progress(self) -> Result<PracticeProgress, String> {
+    fn into_progress(self) -> Option<PracticeProgress> {
         let stage = match self.stage.as_str() {
             "retrieval" => PracticeStage::Retrieval,
             "generating" => PracticeStage::Generating,
             "checking" => PracticeStage::Checking,
             "labelling" => PracticeStage::Labelling,
-            other => return Err(other.to_owned()),
+            // Unknown stages are ignored so new upstream pipeline stages never break the stream.
+            _ => return None,
         };
         let elapsed_ms = (self.elapsed_s * 1000.0).round().max(0.0) as u64;
-        Ok(PracticeProgress {
+        Some(PracticeProgress {
             stage,
             delivered: self.delivered,
             total: self.total,
@@ -232,17 +318,79 @@ pub(crate) struct PracticeSetWire {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum OptionsWire {
+    Map(BTreeMap<String, String>),
+    List(Vec<OptionWire>),
+}
+
+impl Default for OptionsWire {
+    fn default() -> Self {
+        Self::List(Vec::new())
+    }
+}
+
+impl OptionsWire {
+    fn into_options(self) -> Vec<PracticeOption> {
+        match self {
+            Self::Map(map) => map
+                .into_iter()
+                .map(|(label, text)| PracticeOption { label, text })
+                .collect(),
+            Self::List(list) => list
+                .into_iter()
+                .map(|option| PracticeOption {
+                    label: option.label,
+                    text: option.text,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum AnswerKeyWire {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl Default for AnswerKeyWire {
+    fn default() -> Self {
+        Self::Many(Vec::new())
+    }
+}
+
+impl AnswerKeyWire {
+    fn into_labels(self) -> Vec<String> {
+        match self {
+            Self::One(label) => {
+                let trimmed = label.trim();
+                if trimmed.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![trimmed.to_owned()]
+                }
+            }
+            Self::Many(labels) => labels,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
 pub(crate) struct QuestionWire {
+    #[serde(alias = "question_id")]
     id: String,
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default, alias = "scenario")]
     story: Option<String>,
     question: String,
     #[serde(default)]
-    options: Vec<OptionWire>,
-    #[serde(default)]
-    answer: Vec<String>,
-    #[serde(default)]
+    options: OptionsWire,
+    #[serde(default, alias = "answer_key")]
+    answer: AnswerKeyWire,
+    #[serde(default, alias = "pembahasan")]
     explanation: String,
     source: Option<SourceWire>,
 }
@@ -267,25 +415,18 @@ impl PracticeSetWire {
 impl QuestionWire {
     fn into_question(self) -> Result<PracticeQuestion, String> {
         let kind = match self.kind.as_str() {
-            "mcq_normal" => QuestionKind::Single,
-            "mcq_multiple_correct" => QuestionKind::Multiple,
-            "mcq_story" => QuestionKind::Story,
+            "mcq_single" | "mcq_normal" | "mcq_story" => QuestionKind::Single,
+            "mcq_multi" | "mcq_multiple_correct" => QuestionKind::Multiple,
             other => return Err(other.to_owned()),
         };
+        let story = self.story.filter(|s| !s.trim().is_empty());
         Ok(PracticeQuestion {
             id: self.id,
             kind,
-            story: self.story,
+            story,
             stem: self.question,
-            options: self
-                .options
-                .into_iter()
-                .map(|option| PracticeOption {
-                    label: option.label,
-                    text: option.text,
-                })
-                .collect(),
-            answer: self.answer,
+            options: self.options.into_options(),
+            answer: self.answer.into_labels(),
             explanation: self.explanation,
             source: self.source.map(|wire| wire.into_source()),
         })
@@ -325,34 +466,63 @@ pub(crate) struct StreamErrorWire {
 #[derive(Debug, Serialize)]
 pub(crate) struct GradeBody {
     practice: serde_json::Value,
-    answers: Vec<GradeAnswerWire>,
+    /// Elise prod expects an object map: `{"q1": "A", "q2": ["A", "C"]}`.
+    answers: BTreeMap<String, GradeAnswerValue>,
 }
 
 #[derive(Debug, Serialize)]
-pub(crate) struct GradeAnswerWire {
-    question_id: String,
-    selected: Vec<String>,
+#[serde(untagged)]
+pub(crate) enum GradeAnswerValue {
+    Single(String),
+    Multiple(Vec<String>),
 }
 
 impl GradeBody {
     pub(crate) fn from(set: &PracticeSet, answers: &[PracticeAnswer]) -> Self {
+        let map = answers
+            .iter()
+            .map(|answer| {
+                let kind = set
+                    .questions
+                    .iter()
+                    .find(|q| q.id == answer.question_id)
+                    .map(|q| q.kind);
+                let is_multi = match kind {
+                    Some(QuestionKind::Multiple) => true,
+                    Some(QuestionKind::Single) => false,
+                    None => answer.selected.len() != 1,
+                };
+                let value = if is_multi {
+                    GradeAnswerValue::Multiple(answer.selected.clone())
+                } else {
+                    GradeAnswerValue::Single(answer.selected.first().cloned().unwrap_or_default())
+                };
+                (answer.question_id.clone(), value)
+            })
+            .collect();
         Self {
             practice: set.raw.clone(),
-            answers: answers
-                .iter()
-                .map(|answer| GradeAnswerWire {
-                    question_id: answer.question_id.clone(),
-                    selected: answer.selected.clone(),
-                })
-                .collect(),
+            answers: map,
         }
     }
 }
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct GradeResponseWire {
+    /// Elise prod v1.4.3 returns `questions: [{ question_id, correct, ... }]`.
+    #[serde(default)]
+    questions: Vec<EliseQuestionScoreWire>,
+    /// Legacy/fake format: `results: [{ question_id, correct, score }]`.
     #[serde(default)]
     results: Vec<QuestionScoreWire>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct EliseQuestionScoreWire {
+    question_id: String,
+    correct: bool,
+    #[serde(default)]
+    score: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -364,6 +534,17 @@ pub(crate) struct QuestionScoreWire {
 
 impl GradeResponseWire {
     pub(crate) fn into_scores(self) -> Vec<QuestionScore> {
+        if !self.questions.is_empty() {
+            return self
+                .questions
+                .into_iter()
+                .map(|wire| QuestionScore {
+                    question_id: wire.question_id,
+                    correct: wire.correct,
+                    score: wire.score.unwrap_or(if wire.correct { 1.0 } else { 0.0 }),
+                })
+                .collect();
+        }
         self.results
             .into_iter()
             .map(|wire| QuestionScore {
@@ -430,10 +611,8 @@ pub(crate) fn practice_translate(event: Event) -> SseStep<PracticeEvent> {
     match event.event.as_str() {
         "progress" => match serde_json::from_str::<ProgressWire>(data) {
             Ok(wire) => match wire.into_progress() {
-                Ok(progress) => SseStep::Emit(vec![PracticeEvent::Progress(progress)]),
-                Err(unknown) => SseStep::Fail(UpstreamError::Protocol(format!(
-                    "unknown practice stage: {unknown}"
-                ))),
+                Some(progress) => SseStep::Emit(vec![PracticeEvent::Progress(progress)]),
+                None => SseStep::Emit(Vec::new()),
             },
             Err(error) => SseStep::Fail(UpstreamError::Protocol(format!(
                 "could not read a progress event: {error}"
@@ -482,322 +661,6 @@ fn failed_step<T>(data: &str) -> SseStep<T> {
     }
 }
 
-// ===== tests ========================================================================================================
-
 #[cfg(test)]
-mod tests {
-    #![allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::indexing_slicing,
-        clippy::panic,
-        reason = "tests"
-    )]
-
-    use belajar_core::grade::Grade;
-    use belajar_ports::upstream::{
-        Assistant, ChatMessage, ChatRequest, PracticeRequest, PracticeType,
-    };
-    use eventsource_stream::Event;
-
-    use super::*;
-
-    fn event(name: &str, data: &str) -> Event {
-        Event {
-            event: name.to_owned(),
-            data: data.to_owned(),
-            id: String::new(),
-            retry: None,
-        }
-    }
-
-    fn chat_request(mapel: Option<&str>) -> ChatRequest {
-        ChatRequest {
-            grade: Grade::new(7).unwrap(),
-            assistant: Assistant::Ask,
-            messages: vec![
-                ChatMessage {
-                    role: ChatRole::System,
-                    content: "Siswa kelas 7.".into(),
-                },
-                ChatMessage {
-                    role: ChatRole::User,
-                    content: "Kenapa rel diberi celah?".into(),
-                },
-            ],
-            mapel: mapel.map(str::to_owned),
-        }
-    }
-
-    #[test]
-    fn delta_chunks_yield_text_and_the_final_chunk_yields_the_outcome() {
-        let first = chat_translate(event(
-            "message",
-            r#"{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Rel memuai"},"finish_reason":null}]}"#,
-        ));
-        let SseStep::Emit(items) = first else {
-            panic!("a delta chunk does not finish the stream");
-        };
-        assert_eq!(items, vec![ChatEvent::Delta("Rel memuai".into())]);
-
-        // The final chunk may carry one last piece of text beside its outcome.
-        let last = chat_translate(event(
-            "message",
-            r#"{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":" saat panas."},"finish_reason":"stop"}],"sources":[],"grounded":true,"retrieval_score":0.5}"#,
-        ));
-        let SseStep::Finish(items) = last else {
-            panic!("the final chunk finishes the stream");
-        };
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0], ChatEvent::Delta(" saat panas.".into()));
-        let ChatEvent::Done(outcome) = &items[1] else {
-            panic!("the last item is the outcome");
-        };
-        assert!(outcome.grounded);
-        assert_eq!(outcome.retrieval_score, Some(0.5));
-        assert!(outcome.sources.is_empty());
-    }
-
-    #[test]
-    fn the_final_chunk_carries_the_upstreams_mixed_case_source_fields() {
-        let step = chat_translate(event(
-            "message",
-            r#"{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"sources":[{"title":"IPA Kelas VII","section":"Bab 5","documentId":"kb-ipa-7","page":78,"number":1,"cited":true,"page_url":"http://u/pages/kb-ipa-7/78.svg?sig=t"},{"title":"IPA Kelas VII","section":"Bab 5","documentId":"kb-ipa-7","page":81,"number":2,"cited":false,"page_url":null}],"grounded":true,"retrieval_score":null}"#,
-        ));
-        let SseStep::Finish(items) = step else {
-            panic!("the final chunk finishes the stream");
-        };
-        let ChatEvent::Done(outcome) = &items[0] else {
-            panic!("the last item is the outcome");
-        };
-        assert_eq!(outcome.retrieval_score, None);
-        let first = &outcome.sources[0];
-        assert_eq!(
-            (
-                first.number,
-                first.title.as_str(),
-                first.document_id.as_str()
-            ),
-            (1, "IPA Kelas VII", "kb-ipa-7")
-        );
-        assert_eq!(first.section.as_deref(), Some("Bab 5"));
-        assert_eq!(first.page, Some(78));
-        assert!(first.cited);
-        assert_eq!(
-            first.page_url.as_deref(),
-            Some("http://u/pages/kb-ipa-7/78.svg?sig=t")
-        );
-        assert!(!outcome.sources[1].cited);
-        assert_eq!(outcome.sources[1].page_url, None);
-    }
-
-    #[test]
-    fn the_done_marker_and_unnamed_noise_are_skipped() {
-        // The SSE parser hands the translate fn the payload, never the `data:` line itself.
-        assert!(matches!(
-            chat_translate(event("message", "[DONE]")),
-            SseStep::Emit(items) if items.is_empty()
-        ));
-        assert!(matches!(
-            chat_translate(event("info", "{}")),
-            SseStep::Emit(items) if items.is_empty()
-        ));
-    }
-
-    #[test]
-    fn a_chunk_we_cannot_parse_is_a_protocol_error() {
-        assert!(matches!(
-            chat_translate(event("message", "not json")),
-            SseStep::Fail(UpstreamError::Protocol(_))
-        ));
-    }
-
-    #[test]
-    fn an_error_event_maps_to_failed_with_its_own_status() {
-        let data = r#"{"error":{"message":"quota habis","type":"fake","code":"rate_limited"},"status":429}"#;
-        let SseStep::Fail(error) = chat_translate(event("error", data)) else {
-            panic!("an error event fails the stream");
-        };
-        let UpstreamError::Failed { status, detail } = error else {
-            panic!("an error event maps to Failed: {error:?}")
-        };
-        assert_eq!(status, 429);
-        assert_eq!(detail, "quota habis (code: rate_limited)");
-
-        // Without a status the plan says 502.
-        let SseStep::Fail(error) =
-            chat_translate(event("error", r#"{"error":{"message":"boom"}}"#))
-        else {
-            panic!("an error event fails the stream");
-        };
-        assert!(matches!(error, UpstreamError::Failed { status: 502, .. }));
-    }
-
-    #[test]
-    fn mapel_accepts_a_bare_array_and_a_data_wrapped_one() {
-        let bare: MapelResponseWire = serde_json::from_str(
-            r#"[{"mapel":"IPA","knowledge_base_id":"kb","document_count":3}]"#,
-        )
-        .unwrap();
-        assert_eq!(bare.into_mapel()[0].name, "IPA");
-        let wrapped: MapelResponseWire = serde_json::from_str(
-            r#"{"data":[{"mapel":"IPA","knowledge_base_id":"kb","document_count":3}]}"#,
-        )
-        .unwrap();
-        assert_eq!(wrapped.into_mapel()[0].document_count, 3);
-    }
-
-    #[test]
-    fn the_chat_body_serializes_roles_mapel_and_sources() {
-        let body = serde_json::to_value(ChatBody::from(&chat_request(Some("IPA")))).unwrap();
-        assert_eq!(
-            body["messages"],
-            serde_json::json!([
-                {"role": "system", "content": "Siswa kelas 7."},
-                {"role": "user", "content": "Kenapa rel diberi celah?"}
-            ])
-        );
-        assert_eq!(body["stream"], serde_json::json!(true));
-        assert_eq!(body["mapel"], serde_json::json!("IPA"));
-        assert_eq!(body["sources"], serde_json::json!("cited"));
-
-        let without_mapel = serde_json::to_value(ChatBody::from(&chat_request(None))).unwrap();
-        assert!(without_mapel.get("mapel").is_none());
-    }
-
-    fn practice_request(topics: Vec<&str>) -> PracticeRequest {
-        PracticeRequest {
-            grade: Grade::new(7).unwrap(),
-            topics: topics.into_iter().map(str::to_owned).collect(),
-            mapel: None,
-            practice_type: PracticeType::McqNormal,
-            total_questions: 5,
-        }
-    }
-
-    #[test]
-    fn the_generate_body_sends_topic_for_one_and_topics_for_several() {
-        let one =
-            serde_json::to_value(GenerateBody::from(&practice_request(vec!["Pemuaian"]))).unwrap();
-        assert_eq!(one["topic"], serde_json::json!("Pemuaian"));
-        assert!(one.get("topics").is_none());
-
-        let several = serde_json::to_value(GenerateBody::from(&practice_request(vec![
-            "Pemuaian", "Kalor",
-        ])))
-        .unwrap();
-        assert_eq!(several["topics"], serde_json::json!(["Pemuaian", "Kalor"]));
-        assert!(several.get("topic").is_none());
-        assert_eq!(several["practice_type"], serde_json::json!("mcq_normal"));
-        assert_eq!(several["total_questions"], serde_json::json!(5));
-        assert_eq!(several["stream"], serde_json::json!(true));
-    }
-
-    #[test]
-    fn progress_events_convert_elapsed_to_ms_and_reject_unknown_stages() {
-        let wire: ProgressWire = serde_json::from_str(
-            r#"{"stage":"generating","delivered":2,"total":5,"adapter_calls":7,"elapsed_s":1.5}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            wire.into_progress().unwrap(),
-            PracticeProgress {
-                stage: PracticeStage::Generating,
-                delivered: 2,
-                total: 5,
-                elapsed_ms: 1500,
-            }
-        );
-        let bad: ProgressWire =
-            serde_json::from_str(r#"{"stage":"dreaming","delivered":0,"total":5,"elapsed_s":0.0}"#)
-                .unwrap();
-        assert_eq!(bad.into_progress().unwrap_err(), "dreaming");
-    }
-
-    const RESULT: &str = r#"{"practice_id":"fake-1","practice_type":"mcq_normal","mapel":"IPA","topic":"Pemuaian","questions":[{"id":"q1","type":"mcq_normal","story":null,"question":"Alat untuk mengukur suhu adalah ...","options":[{"label":"A","text":"Termometer"},{"label":"B","text":"Barometer"}],"answer":["A"],"explanation":"Suhu diukur dengan termometer.","source":{"title":"IPA VII","section":"Bab 5","documentId":"kb-ipa-7","page":70,"number":1,"cited":true,"page_url":"http://u/p.svg"}}]}"#;
-
-    #[test]
-    fn the_result_event_keeps_the_raw_set_and_converts_questions() {
-        let SseStep::Finish(items) = practice_translate(event("result", RESULT)) else {
-            panic!("the result event finishes the stream");
-        };
-        let PracticeEvent::Result(set) = &items[0] else {
-            panic!("the result item is a set");
-        };
-        assert_eq!(set.raw["practice_id"], serde_json::json!("fake-1"));
-        assert_eq!(set.raw["topic"], serde_json::json!("Pemuaian"));
-        let question = &set.questions[0];
-        assert_eq!(question.id, "q1");
-        assert_eq!(question.kind, QuestionKind::Single);
-        assert_eq!(question.story, None);
-        assert_eq!(question.stem, "Alat untuk mengukur suhu adalah ...");
-        assert_eq!(question.answer, vec!["A".to_owned()]);
-        assert_eq!(question.options[1].text, "Barometer");
-        let source = question.source.as_ref().unwrap();
-        assert_eq!(source.document_id, "kb-ipa-7");
-        assert_eq!(source.page_url.as_deref(), Some("http://u/p.svg"));
-    }
-
-    #[test]
-    fn an_unknown_question_type_or_stage_is_a_protocol_error() {
-        let broken = RESULT.replace("mcq_normal", "mcq_esai");
-        assert!(matches!(
-            practice_translate(event("result", &broken)),
-            SseStep::Fail(UpstreamError::Protocol(_))
-        ));
-    }
-
-    #[test]
-    fn the_grade_body_keeps_the_raw_set_and_the_answers() {
-        let raw: serde_json::Value = serde_json::from_str(RESULT).unwrap();
-        let set = PracticeSet {
-            questions: Vec::new(),
-            raw: raw.clone(),
-        };
-        let body = serde_json::to_value(GradeBody::from(
-            &set,
-            &[
-                PracticeAnswer {
-                    question_id: "q1".into(),
-                    selected: vec!["A".into()],
-                },
-                PracticeAnswer {
-                    question_id: "q2".into(),
-                    selected: vec!["A".into(), "C".into()],
-                },
-            ],
-        ))
-        .unwrap();
-        assert_eq!(body["practice"], raw);
-        assert_eq!(
-            body["answers"],
-            serde_json::json!([
-                {"question_id": "q1", "selected": ["A"]},
-                {"question_id": "q2", "selected": ["A", "C"]}
-            ])
-        );
-    }
-
-    #[test]
-    fn grade_results_map_to_scores() {
-        let wire: GradeResponseWire = serde_json::from_str(
-            r#"{"results":[{"question_id":"q1","correct":true,"score":1.0},{"question_id":"q2","correct":false,"score":0.0}],"score":1.0}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            wire.into_scores(),
-            vec![
-                QuestionScore {
-                    question_id: "q1".into(),
-                    correct: true,
-                    score: 1.0,
-                },
-                QuestionScore {
-                    question_id: "q2".into(),
-                    correct: false,
-                    score: 0.0,
-                },
-            ]
-        );
-    }
-}
+#[path = "wire_tests.rs"]
+mod tests;

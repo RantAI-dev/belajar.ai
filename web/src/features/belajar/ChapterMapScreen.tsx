@@ -6,7 +6,7 @@ import {
   Mascot,
   StarRating,
   SubjectIcon,
-  subjectById,
+  subjectOrDynamic,
   subjectPaint,
 } from "../../ui";
 import type { ChapterMapView, ChapterNode } from "./types";
@@ -30,8 +30,7 @@ function SubjectSwitcher({
     <nav aria-label="Mapel" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="m-0 flex w-max list-none gap-2 p-0 pb-1 sm:w-auto sm:flex-wrap">
         {view.subjectIds.map((id) => {
-          const s = subjectById(id);
-          if (s === undefined) return null;
+          const s = subjectOrDynamic(id);
           const on = id === view.subjectId;
           const paint = subjectPaint(s);
           return (
@@ -131,8 +130,7 @@ export function ChapterMapScreen({
   subjectHref,
   chapterHref,
 }: ChapterMapScreenProps) {
-  const subject = subjectById(view.subjectId);
-  if (subject === undefined) return null;
+  const subject = subjectOrDynamic(view.subjectId);
   const paint = subjectPaint(subject);
   const selected =
     view.chapters.find((c) => c.id === selectedChapterId) ??

@@ -1,0 +1,18 @@
+/* A printed account slip: only the slip, on a plain page, so a teacher can cut it out. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-slip,
+  .print-slip * {
+    visibility: visible;
+  }
+  .print-slip {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border-color: var(--color-print-ink);
+    background: var(--color-print-paper);
+    color: var(--color-print-ink);
+  }
+}

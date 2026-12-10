@@ -35,6 +35,8 @@ pub struct NewPracticeSet<'a> {
     pub total_questions: u16,
     pub practice: &'a PracticeSet,
     pub created_at: DateTime<Utc>,
+    /// The teacher's assignment this set answers; `None` for practice a student chose.
+    pub assignment_id: Option<Uuid>,
 }
 
 /// One row of `practice_sets`: the stored practice set is the whole upstream result, questions

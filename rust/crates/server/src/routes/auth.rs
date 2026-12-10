@@ -25,10 +25,11 @@ use crate::routes::me::ThemePreferenceDto;
 use crate::state::AppState;
 use crate::store_errors;
 use crate::tokens;
+use crate::wire::account::{AccountStatusDto, RoleDto};
 use crate::wire::extract::ApiJson;
 use crate::wire::instant;
 
-/// A whole student, as every auth and `/v1/me` response shows them. No password material, ever.
+/// A whole account, as every auth and `/v1/me` response shows them. No password material, ever.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StudentDto {
@@ -37,6 +38,11 @@ pub struct StudentDto {
     pub nickname: String,
     pub grade: u8,
     pub theme: ThemePreferenceDto,
+    pub role: RoleDto,
+    pub status: AccountStatusDto,
+    /// While true, every route except `GET /v1/me`, `POST /v1/auth/password` and
+    /// `POST /v1/auth/logout` answers 403 `password_change_required`.
+    pub must_change_password: bool,
     #[serde(with = "instant")]
     #[schema(format = DateTime)]
     pub created_at: DateTime<Utc>,
@@ -50,6 +56,9 @@ impl From<StudentAccount> for StudentDto {
             nickname: account.nickname,
             grade: account.grade.get(),
             theme: account.theme.into(),
+            role: account.role.into(),
+            status: account.status.into(),
+            must_change_password: account.must_change_password,
             created_at: account.created_at,
         }
     }
@@ -67,6 +76,7 @@ pub struct RegisterRequest {
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LoginRequest {
+    /// A username or an email, in any case.
     pub username: String,
     pub password: String,
 }
@@ -84,7 +94,7 @@ pub struct PasswordChangeRequest {
 }
 
 // The field-error vocabulary: `required`, `too_short`, `too_long`, `invalid_format`, `out_of_range`.
-fn required(field: &str) -> FieldError {
+pub(crate) fn required(field: &str) -> FieldError {
     FieldError {
         field: field.into(),
         code: "required",
@@ -134,7 +144,7 @@ fn check_length(errors: &mut Vec<FieldError>, field: &str, len: usize, min: usiz
 }
 
 /// 3–32 characters of letters, digits, `_` and `.`.
-fn validate_username(errors: &mut Vec<FieldError>, username: &str) {
+pub(crate) fn validate_username(errors: &mut Vec<FieldError>, username: &str) {
     check_length(errors, "/username", username.chars().count(), 3, 32);
     if !username
         .chars()
@@ -147,8 +157,30 @@ fn validate_username(errors: &mut Vec<FieldError>, username: &str) {
     }
 }
 
-fn validate_password(errors: &mut Vec<FieldError>, password: &str) {
+pub(crate) fn validate_password(errors: &mut Vec<FieldError>, password: &str) {
     check_length(errors, "/password", password.chars().count(), 8, 128);
+}
+
+/// Something shaped like an address: one `@`, text on both sides, a dot in the domain, no spaces.
+/// The server never sends mail, so this only stops obvious typos; a wrong address is a wrong login.
+pub(crate) fn validate_email(errors: &mut Vec<FieldError>, email: &str) {
+    let email = email.trim();
+    check_length(errors, "/email", email.chars().count(), 3, 254);
+    if !looks_like_email(email) {
+        errors.push(invalid_format("/email", "an email address"));
+    }
+}
+
+fn looks_like_email(email: &str) -> bool {
+    let Some((local, domain)) = email.rsplit_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !local.contains('@')
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !email.chars().any(char::is_whitespace)
 }
 
 pub(crate) fn validate_nickname(errors: &mut Vec<FieldError>, nickname: &str) {
@@ -264,15 +296,16 @@ pub(crate) async fn register(
         .into_response()
 }
 
-/// Signs a student in. Unknown username and wrong password answer the same body.
+/// Signs an account in by username or email. Unknown identifier, wrong password, a disabled
+/// account and one that is waiting for setup all answer the same body.
 #[utoipa::path(
     post,
     path = "/v1/auth/login",
     request_body = LoginRequest,
     responses(
-        (status = 200, description = "The student, with a fresh session cookie", body = StudentDto),
+        (status = 200, description = "The account, with a fresh session cookie", body = StudentDto),
         (status = 400, body = ErrorBody),
-        (status = 401, description = "Unknown username or wrong password", body = ErrorBody),
+        (status = 401, description = "Unknown username or email, or wrong password", body = ErrorBody),
         (status = 429, description = "Too many failed logins; see Retry-After", body = ErrorBody),
     )
 )]
@@ -291,19 +324,20 @@ pub(crate) async fn login(
     if !errors.is_empty() {
         return ApiError::invalid(errors).into_response(&id.0);
     }
-    let username = req.username.to_lowercase();
-    // The lock is checked before any password work, so a locked username stays locked even with
+    // Usernames and emails are stored lowercased: one identifier, one case-insensitive lookup.
+    let identifier = req.username.to_lowercase();
+    // The lock is checked before any password work, so a locked identifier stays locked even with
     // the right password.
-    if let Some(seconds) = state.limiter.locked_remaining(&username) {
+    if let Some(seconds) = state.limiter.locked_remaining(&identifier) {
         return ApiError::new(ErrorCode::RateLimited)
             .retry_after(seconds)
             .into_response(&id.0);
     }
-    let record = match state.accounts.find_login_by_username(&username).await {
+    let record = match state.accounts.find_login_by_identifier(&identifier).await {
         Ok(Some(record)) => record,
         Ok(None) => {
             passwords::verify_nothing(req.password.clone()).await;
-            state.limiter.record_failure(&username);
+            state.limiter.record_failure(&identifier);
             return unauthenticated(&id);
         }
         Err(err) => return store_errors::into_response(err, &id.0),
@@ -313,11 +347,11 @@ pub(crate) async fn login(
         Err(err) => return internal(&id, &password_cause(&err)),
     };
     if !ok {
-        state.limiter.record_failure(&username);
+        state.limiter.record_failure(&identifier);
         return unauthenticated(&id);
     }
-    // The right password clears the username's failures, whatever happened before.
-    state.limiter.clear(&username);
+    // The right password clears the identifier's failures, whatever happened before.
+    state.limiter.clear(&identifier);
     let account = match state.accounts.get_student(record.user_id).await {
         Ok(account) => account,
         Err(err) => return store_errors::into_response(err, &id.0),

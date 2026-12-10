@@ -21,6 +21,12 @@ pub struct Config {
     pub upstream_keys: Option<String>,
     /// Time to wait for the upstream's first byte, and between stream events.
     pub upstream_timeout_ms: u64,
+    /// belajar-engine's `PILOT_ADMIN_KEY`, so superadmins manage engine tenants and keys from the
+    /// admin pages. `None` hides that page's data: the routes answer 503.
+    pub engine_admin_key: Option<Secret>,
+    /// The bearer token of the eval worker (`eval/worker.ts`). `None` switches eval runs off: the
+    /// admin pages can still read past runs, but nothing can queue or report one.
+    pub eval_worker_token: Option<Secret>,
     /// "Masuk dengan Google". `None` (the client id, secret and redirect URL all unset) hides it.
     pub google: Option<GoogleConfig>,
 }
@@ -150,6 +156,8 @@ impl Config {
                 .map(|v| parse_u64("BELAJAR_UPSTREAM_TIMEOUT_MS", &v))
                 .transpose()?
                 .unwrap_or(60_000),
+            engine_admin_key: optional("BELAJAR_ENGINE_ADMIN_KEY").map(Secret::new),
+            eval_worker_token: optional("BELAJAR_EVAL_WORKER_TOKEN").map(Secret::new),
             google: GoogleConfig::from_env()?,
         })
     }

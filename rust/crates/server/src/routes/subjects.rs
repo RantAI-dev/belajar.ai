@@ -6,7 +6,6 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use belajar_core::subject;
 use belajar_ports::lessons::Lesson;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -17,6 +16,7 @@ use crate::api_error::{ApiError, ErrorBody};
 use crate::current_student::CurrentStudent;
 use crate::error_codes::ErrorCode;
 use crate::routes::lessons::chapters_with_progress;
+use crate::routes::subject_catalog;
 use crate::state::AppState;
 use crate::store_errors;
 use crate::upstream_errors;
@@ -90,23 +90,18 @@ pub(crate) async fn list_subjects(
         Ok(account) => account,
         Err(err) => return store_errors::into_response(err, &id.0),
     };
-    let mapel = match state.upstream.mapel(account.grade).await {
-        Ok(mapel) => mapel,
-        Err(err) => return upstream_errors::into_response(&err, &id.0),
-    };
-    // Our order is the list's order; the first upstream match for a subject wins.
-    let data: Vec<SubjectDto> = subject::SUBJECTS
-        .iter()
-        .filter_map(|subject| {
-            let entry = mapel
-                .iter()
-                .find(|entry| subject::by_mapel(&entry.name) == Some(subject))?;
-            Some(SubjectDto {
-                id: subject.id.to_owned(),
-                name: subject.name.to_owned(),
-                mapel: entry.name.clone(),
-                document_count: entry.document_count,
-            })
+    let subjects =
+        match subject_catalog::list_for_grade(state.upstream.as_ref(), account.grade).await {
+            Ok(subjects) => subjects,
+            Err(err) => return upstream_errors::into_response(&err, &id.0),
+        };
+    let data: Vec<SubjectDto> = subjects
+        .into_iter()
+        .map(|s| SubjectDto {
+            id: s.id,
+            name: s.name,
+            mapel: s.mapel,
+            document_count: s.document_count,
         })
         .collect();
     (
@@ -140,20 +135,25 @@ pub(crate) async fn list_chapters(
     student: CurrentStudent,
     Path(subject_id): Path<String>,
 ) -> Response {
-    let Some(subject) = subject::by_id(&subject_id) else {
-        return ApiError::new(ErrorCode::NotFound).into_response(&id.0);
-    };
     let account = match state.accounts.get_student(student.student_id).await {
         Ok(account) => account,
         Err(err) => return store_errors::into_response(err, &id.0),
     };
-    let chapters = match state.upstream.chapters(account.grade, subject.mapel).await {
+    let subject =
+        match subject_catalog::resolve_subject(state.upstream.as_ref(), account.grade, &subject_id)
+            .await
+        {
+            Ok(Some(subject)) => subject,
+            Ok(None) => return ApiError::new(ErrorCode::NotFound).into_response(&id.0),
+            Err(err) => return upstream_errors::into_response(&err, &id.0),
+        };
+    let chapters = match state.upstream.chapters(account.grade, &subject.mapel).await {
         Ok(chapters) => chapters,
         Err(err) => return upstream_errors::into_response(&err, &id.0),
     };
     let lessons: Vec<Lesson> = match state
         .lessons
-        .list_by_subject(student.student_id, subject.id)
+        .list_by_subject(student.student_id, &subject.id)
         .await
     {
         Ok(lessons) => lessons,

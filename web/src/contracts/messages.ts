@@ -8,6 +8,7 @@ export const MESSAGES = {
   wrongCurrentPassword: "Kata sandi lama salah.",
   network: "Tidak bisa terhubung. Periksa internetmu, lalu coba lagi.",
   generic: "Ada yang tidak beres di pihak kami. Coba lagi sebentar lagi.",
+  busy: "Lagi ada gangguan sebentar. Coba lagi dalam beberapa saat, ya.",
   checkFields: "Ada isian yang perlu diperbaiki.",
 } as const;
 
@@ -84,6 +85,8 @@ export const generalMessage = (problem: ApiProblem): string => {
   if (problem.code === "network") return MESSAGES.network;
   if (problem.code === "rate_limited") return rateLimitMessage(problem.retryAfterSeconds);
   if (problem.code === "invalid_request") return MESSAGES.checkFields;
+  // A dependency is briefly down or slow: retrying helps, and nothing is wrong with the question.
+  if (problem.code === "unavailable" || problem.code === "timeout") return MESSAGES.busy;
   return MESSAGES.generic;
 };
 
@@ -120,3 +123,66 @@ export const profileMessage = (problem: ApiProblem): FormMessage => formMessage(
 
 export const passwordChangeMessage = (problem: ApiProblem): FormMessage =>
   formMessage(problem, { permission_denied: MESSAGES.wrongCurrentPassword });
+
+/** A wrong, used or expired code, or a username without one, all read the same: no enumeration. */
+export const ACTIVATE_FAILED =
+  "Kode atau nama pengguna tidak cocok, atau kodenya sudah kedaluwarsa. Minta kode baru ke guru atau admin.";
+
+export const activateMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, { unauthenticated: ACTIVATE_FAILED });
+
+export const setupMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    unauthenticated: "Token setup tidak cocok. Salin lagi dari log server, tanpa spasi tambahan.",
+    not_found: "Aplikasi ini sudah disiapkan. Masuk dengan akun superadmin.",
+    conflict: "Nama pengguna atau email ini sudah dipakai.",
+  });
+
+/** Creating an account from the admin pages. */
+export const adminCreateMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Nama pengguna atau email ini sudah dipakai akun lain.",
+    permission_denied: "Peran ini hanya bisa dibuat oleh superadmin.",
+  });
+
+/** Creating an engine tenant or key from the access page. */
+export const accessMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Slug ini sudah dipakai tenant lain. Pilih slug lain.",
+    not_found: "Tenant ini tidak ditemukan di engine. Muat ulang halaman.",
+  });
+
+/** Starting an eval run, or marking one of its cases, from the QA page. */
+export const evalMessage = (problem: ApiProblem): string => {
+  if (problem.code === "eval_run_active")
+    return "Masih ada run yang berjalan. Tunggu sampai selesai.";
+  if (problem.code === "eval_disabled") return "Worker eval belum dipasang di server ini.";
+  if (problem.code === "not_found")
+    return "Run atau kasus ini sudah tidak ada. Muat ulang halaman.";
+  return generalMessage(problem);
+};
+
+/** Changing an account, or handing out a code, from the admin pages. */
+export const adminChangeMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Harus selalu ada minimal satu superadmin aktif.",
+    permission_denied: "Kamu tidak punya izin untuk mengubah akun ini.",
+    not_found: "Akun ini sudah tidak ada. Muat ulang daftarnya.",
+  });
+
+/** Adding a student, giving them a code, or making an assignment from the teacher pages. */
+export const teacherMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Nama pengguna ini sudah dipakai. Coba tambahkan angka atau inisial.",
+    permission_denied: "Akun ini bukan akun siswa, jadi kodenya hanya bisa dibuat admin.",
+    not_found: "Kelas atau siswa ini sudah tidak ada. Muat ulang halaman.",
+  });
+
+/** A student typing a class code under Akun. */
+export const joinClassMessage = (problem: ApiProblem): FormMessage =>
+  problem.code === "invalid_request"
+    ? { form: null, fields: { code: "Kode kelas terdiri dari 8 huruf dan angka, mis. AB12-CD34." } }
+    : formMessage(problem, {
+        not_found: "Kode kelas tidak dikenal. Cek lagi ke gurumu.",
+        permission_denied: "Hanya akun siswa yang bisa bergabung ke kelas.",
+      });

@@ -1,19 +1,14 @@
-//! The authenticated caller: a session cookie that still points at a live session. The
-//! rejection is the standard 401 `unauthenticated` body, with `WWW-Authenticate` (added by
-//! `api_error`).
+//! The student-scoped routes' caller. It is a thin view of `CurrentUser`: the route asks only for
+//! the id it scopes its queries by, while the role and the password-change rule are enforced once
+//! in `current_user`.
 
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::response::Response;
 use uuid::Uuid;
 
-use crate::RequestId;
-use crate::api_error::ApiError;
-use crate::cookies;
-use crate::error_codes::ErrorCode;
+use crate::current_user::CurrentUser;
 use crate::state::AppState;
-use crate::store_errors;
-use crate::tokens;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CurrentStudent {
@@ -28,26 +23,10 @@ impl FromRequestParts<AppState> for CurrentStudent {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let id = parts
-            .extensions
-            .get::<RequestId>()
-            .map_or_else(|| RequestId(Uuid::now_v7().to_string()), Clone::clone);
-        let unauthorized = || ApiError::new(ErrorCode::Unauthenticated).into_response(&id.0);
-        let Some(token) = cookies::token_from_headers(&parts.headers) else {
-            return Err(unauthorized());
-        };
-        let now = state.clock.now();
-        match state
-            .accounts
-            .find_session(&tokens::hash_token(&token), now)
-            .await
-        {
-            Ok(Some(record)) => Ok(Self {
-                student_id: record.student_id,
-                session_id: record.session_id,
-            }),
-            Ok(None) => Err(unauthorized()),
-            Err(err) => Err(store_errors::into_response(err, &id.0)),
-        }
+        let user = CurrentUser::from_request_parts(parts, state).await?;
+        Ok(Self {
+            student_id: user.user_id,
+            session_id: user.session_id,
+        })
     }
 }

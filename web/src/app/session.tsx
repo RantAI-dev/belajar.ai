@@ -16,14 +16,28 @@ import type { ThemePreference } from "../ui";
 
 type StudentDto = components["schemas"]["StudentDto"];
 
+export type Role = StudentDto["role"];
+
+/** Everyone who signs in: a student, a teacher, an admin or a superadmin. One login for all. */
 export type Student = {
   readonly id: string;
   readonly username: string;
   readonly nickname: string;
   readonly grade: Grade;
   readonly theme: ThemePreference;
+  readonly role: Role;
+  readonly status: StudentDto["status"];
+  /** While true the server refuses everything but a password change (see RequireSession). */
+  readonly mustChangePassword: boolean;
   readonly createdAt: string;
 };
+
+/** Admins and superadmins see the button to the admin pages. */
+export const isAdmin = (s: Student | null): boolean =>
+  s !== null && (s.role === "admin" || s.role === "superadmin");
+
+/** Teachers, and the admins above them, see the button to the teacher pages. */
+export const isTeacher = (s: Student | null): boolean => s !== null && s.role !== "student";
 
 /** The server keeps grades in 1–12; anything else is a broken answer, not a student. */
 export const toStudent = (dto: StudentDto): Student | null =>
@@ -63,6 +77,14 @@ export type Auth = {
     password: string;
     nickname: string;
     grade: Grade;
+  }) => Promise<ApiResult<Student>>;
+  /** The first-run setup: creates the first superadmin, then signs in. */
+  readonly setup: (v: {
+    setupToken: string;
+    username: string;
+    email: string;
+    nickname: string;
+    password: string;
   }) => Promise<ApiResult<Student>>;
   /** Finishes a first Google sign-in: the server already holds the verified Google account. */
   readonly googleSignup: (v: { nickname: string; grade: Grade }) => Promise<ApiResult<Student>>;
@@ -116,6 +138,10 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     async (v) => signedIn(asStudent(await api.post("/v1/auth/register", v))),
     [signedIn],
   );
+  const setup = useCallback<Auth["setup"]>(
+    async (v) => signedIn(asStudent(await api.post("/v1/setup", v))),
+    [signedIn],
+  );
   const googleSignup = useCallback<Auth["googleSignup"]>(
     async (v) => signedIn(asStudent(await api.post("/v1/auth/google/signup", v))),
     [signedIn],
@@ -141,12 +167,13 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       student: state.status === "signedIn" ? state.student : null,
       login,
       register,
+      setup,
       googleSignup,
       logout,
       refresh,
       updateProfile,
     }),
-    [state, login, register, googleSignup, logout, refresh, updateProfile],
+    [state, login, register, setup, googleSignup, logout, refresh, updateProfile],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -156,6 +183,7 @@ const OUTSIDE: Auth = {
   student: null,
   login: async () => err(brokenAnswer),
   register: async () => err(brokenAnswer),
+  setup: async () => err(brokenAnswer),
   googleSignup: async () => err(brokenAnswer),
   logout: async () => err(brokenAnswer),
   refresh: async () => {},

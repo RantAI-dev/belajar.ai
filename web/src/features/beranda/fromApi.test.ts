@@ -12,7 +12,13 @@ const HOME: HomeDto = {
   nickname: "Rani",
   grade: 7,
   stars: 40,
+  lifetimeStars: 40,
+  level: 1,
+  levelTitle: "Bintang Baru",
   streakDays: 3,
+  streakShields: 0,
+  equippedAccessory: "default",
+  dailySweepCompleted: false,
   missions: [
     {
       kind: "ask",
@@ -90,6 +96,31 @@ describe("berandaView", () => {
       { subjectId: "ipa", progressLabel: "Belum mulai", progress: 0, href: "/belajar/ipa" },
     ];
     expect(berandaView(HOME, grid).subjects).toBe(grid);
+  });
+
+  test("maps level, wallet stars, shields, accessory, and daily sweep status", () => {
+    const v = berandaView(
+      {
+        ...HOME,
+        stars: 65,
+        lifetimeStars: 210,
+        level: 3,
+        levelTitle: "Penjelajah Bab",
+        streakDays: 5,
+        streakShields: 2,
+        equippedAccessory: "crown",
+        dailySweepCompleted: true,
+      },
+      [],
+    );
+    expect(v.level).toBe(3);
+    expect(v.levelTitle).toBe("Penjelajah Bab");
+    expect(v.stars).toBe(65);
+    expect(v.lifetimeStars).toBe(210);
+    expect(v.streakDays).toBe(5);
+    expect(v.streakShields).toBe(2);
+    expect(v.equippedAccessory).toBe("crown");
+    expect(v.dailySweepCompleted).toBe(true);
   });
 });
 

@@ -26,9 +26,11 @@ export const chapterNodes = (chapters: readonly ChapterDto[]): readonly ChapterN
 export const subjectEntry = (
   subjectId: string,
   chapters: readonly ChapterDto[] | null,
+  name?: string,
 ): SubjectEntry => {
   const href = `/belajar/${subjectId}`;
-  if (chapters === null) return { subjectId, progressLabel: "…", progress: 0, href };
+  const labelProp = name === undefined ? {} : { name };
+  if (chapters === null) return { subjectId, ...labelProp, progressLabel: "…", progress: 0, href };
   const total = chapters.length;
   const done = chapters.filter((c) => c.isCompleted).length;
   const started = chapters.filter((c) => !c.isCompleted && c.step !== null).length;
@@ -41,7 +43,13 @@ export const subjectEntry = (
           ? "Sedang belajar"
           : "Belum mulai";
   // A started chapter counts half, so the bar moves as soon as the student begins.
-  return { subjectId, progressLabel, progress: progressPercent(done + started / 2, total), href };
+  return {
+    subjectId,
+    ...labelProp,
+    progressLabel,
+    progress: progressPercent(done + started / 2, total),
+    href,
+  };
 };
 
 /** The server's step name; anything unknown starts from the explanation. */

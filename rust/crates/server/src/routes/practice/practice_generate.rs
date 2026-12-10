@@ -10,7 +10,6 @@ use axum::Extension;
 use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, KeepAliveStream, Sse};
 use axum::response::{IntoResponse, Response};
-use belajar_core::subject;
 use belajar_ports::practice::NewPracticeSet;
 use belajar_ports::upstream::{
     PracticeEvent, PracticeRequest, PracticeStage, PracticeStream, PracticeType,
@@ -26,6 +25,7 @@ use crate::api_error::{ApiError, ErrorBody, FieldError};
 use crate::current_student::CurrentStudent;
 use crate::routes::practice::practice_dto::{PracticeSetDto, set_dto};
 use crate::routes::practice::{internal, practice_dto};
+use crate::routes::subject_catalog;
 use crate::state::AppState;
 use crate::store_errors;
 use crate::upstream_errors;
@@ -35,13 +35,20 @@ use crate::wire::fields;
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GeneratePracticeRequest {
-    /// One of our eight subject ids, e.g. `ipa`.
+    /// Subject id for the student's grade, e.g. `ipa` or `fisika`.
     pub subject_id: String,
     pub topic: String,
+    /// Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval.
+    #[serde(default)]
+    pub chapter_id: Option<String>,
     /// One of `mcq_normal`, `mcq_multiple_correct`, `mcq_story`, `mcq_mixed`.
     pub practice_type: String,
     /// 5, 10 or 15.
     pub total_questions: u64,
+    /// A teacher's assignment this set answers. The assignment's subject, topic, chapter, type
+    /// and count then replace the fields above, so a student cannot change what was assigned.
+    #[serde(default)]
+    pub assignment_id: Option<Uuid>,
 }
 
 /// One `progress` event of the generation stream.
@@ -69,6 +76,7 @@ type SseBody = Sse<KeepAliveStream<futures::channel::mpsc::Receiver<Result<Event
 
 /// One `POST /v1/practice-sets` worth of validated fields, on their way into the stream task.
 struct Generation {
+    assignment_id: Option<Uuid>,
     subject_id: String,
     topic: String,
     practice_type: PracticeType,
@@ -95,12 +103,56 @@ pub(crate) async fn create_practice_set(
     student: CurrentStudent,
     ApiJson(req): ApiJson<GeneratePracticeRequest>,
 ) -> Response {
-    let errors = validate_generate(&req);
+    let req = match req.assignment_id {
+        None => req,
+        Some(assignment_id) => match state
+            .classes
+            .student_assignment(student.student_id, assignment_id)
+            .await
+        {
+            Ok(a) => GeneratePracticeRequest {
+                subject_id: a.subject_id,
+                topic: a.topic,
+                chapter_id: a.chapter_id,
+                practice_type: practice_dto::practice_type_name(a.practice_type).to_owned(),
+                total_questions: u64::from(a.total_questions),
+                assignment_id: Some(a.id),
+            },
+            Err(err) => return store_errors::into_response(err, &id.0),
+        },
+    };
+    let mut errors = validate_generate_fields(&req);
+    let account = match state.accounts.get_student(student.student_id).await {
+        Ok(account) => account,
+        Err(err) => return store_errors::into_response(err, &id.0),
+    };
+    let subject = match subject_catalog::resolve_subject(
+        state.upstream.as_ref(),
+        account.grade,
+        &req.subject_id,
+    )
+    .await
+    {
+        Ok(Some(subject)) => Some(subject),
+        Ok(None) => {
+            errors.push(fields::invalid_format(
+                "/subjectId",
+                "one of our subject ids",
+            ));
+            None
+        }
+        Err(err) => {
+            if !errors.is_empty() {
+                return ApiError::invalid(errors).into_response(&id.0);
+            }
+            return upstream_errors::into_response(&err, &id.0);
+        }
+    };
     if !errors.is_empty() {
         return ApiError::invalid(errors).into_response(&id.0);
     }
     // Validation has already bounded these; each arm only keeps the type honest.
-    let Some(subject) = subject::by_id(&req.subject_id) else {
+    let Some(subject) = subject else {
         return internal(&id, "subject id out of range after validation");
     };
     let Some(practice_type) = practice_dto::practice_type_from_name(&req.practice_type) else {
@@ -109,14 +161,17 @@ pub(crate) async fn create_practice_set(
     let Some(total) = u8::try_from(req.total_questions).ok() else {
         return internal(&id, "total questions out of range after validation");
     };
-    let account = match state.accounts.get_student(student.student_id).await {
-        Ok(account) => account,
-        Err(err) => return store_errors::into_response(err, &id.0),
-    };
+    let chapter = req
+        .chapter_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
     let upstream_request = PracticeRequest {
         grade: account.grade,
         topics: vec![req.topic.trim().to_owned()],
-        mapel: Some(subject.mapel.to_owned()),
+        mapel: Some(subject.mapel),
+        chapter,
         practice_type,
         total_questions: total,
     };
@@ -126,7 +181,8 @@ pub(crate) async fn create_practice_set(
         Err(err) => return upstream_errors::into_response(&err, &id.0),
     };
     let generation = Generation {
-        subject_id: subject.id.to_owned(),
+        assignment_id: req.assignment_id,
+        subject_id: subject.id,
         topic: req.topic.trim().to_owned(),
         practice_type,
         total_questions: u16::from(total),
@@ -170,6 +226,7 @@ fn sse_response(
                         total_questions: generation.total_questions,
                         practice: &set,
                         created_at: now,
+                        assignment_id: generation.assignment_id,
                     };
                     match store.create_set(student_id, &new_set).await {
                         Ok(row) => {
@@ -245,14 +302,8 @@ fn stage_name(stage: PracticeStage) -> &'static str {
     }
 }
 
-fn validate_generate(req: &GeneratePracticeRequest) -> Vec<FieldError> {
+fn validate_generate_fields(req: &GeneratePracticeRequest) -> Vec<FieldError> {
     let mut errors = Vec::new();
-    if subject::by_id(&req.subject_id).is_none() {
-        errors.push(fields::invalid_format(
-            "/subjectId",
-            "one of our subject ids",
-        ));
-    }
     let topic_len = req.topic.trim().chars().count();
     fields::check_length(&mut errors, "/topic", topic_len, 1, 100);
     if practice_dto::practice_type_from_name(&req.practice_type).is_none() {
@@ -282,8 +333,16 @@ mod tests {
             "subjectId": "ipa", "topic": "Pemuaian",
             "practiceType": "mcq_normal", "totalQuestions": 5,
         }))
-        .expect("the four fields are exactly the request");
+        .expect("the four fields are valid without optional chapterId");
         assert_eq!(parsed.total_questions, 5);
+        assert_eq!(parsed.chapter_id, None);
+
+        let with_chapter: GeneratePracticeRequest = serde_json::from_value(json!({
+            "subjectId": "fisika", "topic": "Vektor", "chapterId": "doc1-bab-1",
+            "practiceType": "mcq_story", "totalQuestions": 10,
+        }))
+        .expect("chapterId is accepted");
+        assert_eq!(with_chapter.chapter_id.as_deref(), Some("doc1-bab-1"));
 
         assert!(
             serde_json::from_value::<GeneratePracticeRequest>(
@@ -300,13 +359,10 @@ mod tests {
             "subjectId": "kimia", "topic": "", "practiceType": "essay", "totalQuestions": 7,
         }))
         .expect("every field decodes, even the bad ones");
-        let errors = super::validate_generate(&req);
+        let errors = super::validate_generate_fields(&req);
         let mut fields: Vec<&str> = errors.iter().map(|error| error.field.as_str()).collect();
         fields.sort_unstable();
-        assert_eq!(
-            fields,
-            vec!["/practiceType", "/subjectId", "/topic", "/totalQuestions"]
-        );
+        assert_eq!(fields, vec!["/practiceType", "/topic", "/totalQuestions"]);
     }
 
     #[test]
@@ -315,6 +371,6 @@ mod tests {
             "subjectId": "ipa", "topic": " Pemuaian ", "practiceType": "mcq_mixed", "totalQuestions": 15,
         }))
         .expect("a valid body decodes");
-        assert!(super::validate_generate(&req).is_empty());
+        assert!(super::validate_generate_fields(&req).is_empty());
     }
 }

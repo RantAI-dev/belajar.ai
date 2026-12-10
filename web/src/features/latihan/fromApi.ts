@@ -2,6 +2,7 @@ import type { components } from "../../contracts/api.gen";
 import type { ChapterDto } from "../belajar";
 import type {
   Answers,
+  ChapterItem,
   Choice,
   Generation,
   MasteryRow,
@@ -19,8 +20,7 @@ type TopicMasteryDto = components["schemas"]["TopicMasteryDto"];
 type SubmitPracticeRequest = components["schemas"]["SubmitPracticeRequest"];
 
 const PRACTICE_TYPES: Readonly<Record<PracticeKind, string>> = {
-  single: "mcq_normal",
-  multiple: "mcq_multiple_correct",
+  normal: "mcq_normal",
   story: "mcq_story",
   mixed: "mcq_mixed",
 };
@@ -32,7 +32,7 @@ export const questionFromDto = (q: QuestionDto): QuizQuestion => {
   const story = q.story ?? "";
   return {
     id: q.id,
-    kind: q.kind,
+    kind: q.kind === "multiple" ? "multiple" : "single",
     prompt: q.stem,
     ...(story === "" ? {} : { story }),
     options: q.options.map((o) => ({ id: o.label, text: o.text })),
@@ -49,7 +49,7 @@ export const setFromDto = (s: PracticeSetDto): QuizSet => ({
 
 const sourceLink = (s: SourceDto): { label: string; href?: string } => {
   const page = s.page ?? null;
-  const url = s.pagePreviewUrl ?? null;
+  const url = s.pagePreviewUrl ?? s.bseUrl ?? null;
   return {
     label: `Lihat di ${s.title}${page === null ? "" : ` · hal. ${page}`}`,
     ...(url === null ? {} : { href: url }),
@@ -89,6 +89,26 @@ export const chapterChoices = (chapters: readonly ChapterDto[]): readonly Choice
     .sort((a, b) => a.number - b.number)
     .map((c) => ({ id: c.id, label: `Bab ${c.number}: ${c.title}` }));
 
+/** Chapters paired with the student's mastery on matching topic names, in chapter order. */
+export const chapterItems = (
+  chapters: readonly ChapterDto[],
+  mastery: readonly MasteryRow[],
+): readonly ChapterItem[] => {
+  const byTitle = new Map<string, MasteryRow>();
+  for (const row of mastery) {
+    const key = row.topic.trim().toLowerCase();
+    if (!byTitle.has(key)) byTitle.set(key, row);
+  }
+  return [...chapters]
+    .sort((a, b) => a.number - b.number)
+    .map((c) => ({
+      id: c.id,
+      number: c.number,
+      title: c.title,
+      mastery: byTitle.get(c.title.trim().toLowerCase()) ?? null,
+    }));
+};
+
 /** This subject's topics, best mastered first. */
 export const masteryRows = (
   rows: readonly TopicMasteryDto[],
@@ -123,7 +143,7 @@ const isQuestion = (v: unknown): boolean =>
   isRecord(v) &&
   typeof v.id === "string" &&
   typeof v.stem === "string" &&
-  (v.kind === "single" || v.kind === "multiple" || v.kind === "story") &&
+  (v.kind === "single" || v.kind === "multiple") &&
   Array.isArray(v.options) &&
   v.options.every((o) => isRecord(o) && typeof o.label === "string" && typeof o.text === "string");
 

@@ -45,3 +45,33 @@ async fn an_unsafe_request_id_is_replaced_not_echoed(pool: PgPool) {
     assert_ne!(id, "bad id with spaces");
     assert_eq!(res.body["error"]["requestId"], Value::String(id));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_app_link_opens_the_app_and_a_missing_file_is_a_404(pool: PgPool) {
+    let dir = std::env::temp_dir().join(format!("belajar-web-{}", uuid::Uuid::now_v7()));
+    std::fs::create_dir_all(dir.join("assets")).unwrap();
+    std::fs::write(dir.join("index.html"), "<!doctype html><title>app</title>").unwrap();
+    std::fs::write(dir.join("assets/app.js"), "console.log(1)").unwrap();
+    let app = TestApp::with_web_dir(pool, dir.clone()).await;
+
+    // A link someone opens or refreshes is a page of the app: 200, the app shell.
+    for path in [
+        "/",
+        "/setup",
+        "/aktifkan",
+        "/admin/audit",
+        "/belajar/ipa/bab-1",
+    ] {
+        let res = app.get(path, None).await;
+        assert_eq!(res.status, StatusCode::OK, "{path}");
+        assert!(res.text.contains("<title>app</title>"), "{path}");
+    }
+    assert_eq!(app.get("/assets/app.js", None).await.status, StatusCode::OK);
+    // A file that is not there is not the app: a stale bundle must fail loudly, not parse HTML.
+    for path in ["/assets/gone.js", "/missing.png"] {
+        let res = app.get(path, None).await;
+        assert_eq!(res.status, StatusCode::NOT_FOUND, "{path}");
+        assert!(!res.text.contains("<title>app</title>"), "{path}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -33,6 +33,58 @@ pub fn streak_days(active: &BTreeSet<NaiveDate>, today: NaiveDate) -> u32 {
     count
 }
 
+/// Streak length when `shielded` dates bridge single missed days without adding new active days
+/// on top of a day that is already active.
+#[must_use]
+pub fn streak_days_with_shields(
+    active: &BTreeSet<NaiveDate>,
+    shielded: &BTreeSet<NaiveDate>,
+    today: NaiveDate,
+) -> u32 {
+    let covered = |d: NaiveDate| active.contains(&d) || shielded.contains(&d);
+    let start = if covered(today) {
+        today
+    } else {
+        match today.pred_opt() {
+            Some(yesterday) if covered(yesterday) => yesterday,
+            _ => return 0,
+        }
+    };
+
+    let mut count = 0_u32;
+    let mut day = start;
+    while covered(day) {
+        if active.contains(&day) {
+            count += 1;
+        }
+        match day.pred_opt() {
+            Some(previous) => day = previous,
+            None => break,
+        }
+    }
+    count
+}
+
+/// If yesterday was a single-day gap between an earlier active/shielded run and today, returns
+/// `Some(yesterday)` so a student's Streak Shield can protect the run automatically.
+#[must_use]
+pub fn gap_date_to_shield(
+    active: &BTreeSet<NaiveDate>,
+    shielded: &BTreeSet<NaiveDate>,
+    today: NaiveDate,
+) -> Option<NaiveDate> {
+    let yesterday = today.pred_opt()?;
+    if active.contains(&yesterday) || shielded.contains(&yesterday) {
+        return None;
+    }
+    let day_before = yesterday.pred_opt()?;
+    if active.contains(&day_before) || shielded.contains(&day_before) {
+        Some(yesterday)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used, reason = "tests")]
 mod tests {
@@ -87,6 +139,31 @@ mod tests {
         assert_eq!(
             streak_days(&days(&[(2026, 11, 1), (2026, 10, 30)]), date(2026, 11, 19)),
             0
+        );
+    }
+
+    #[test]
+    fn a_shielded_day_bridges_a_single_missed_day() {
+        let active = days(&[(2026, 11, 16), (2026, 11, 17), (2026, 11, 19)]);
+        let shielded = days(&[(2026, 11, 18)]);
+        assert_eq!(
+            super::streak_days_with_shields(&active, &shielded, date(2026, 11, 19)),
+            3
+        );
+    }
+
+    #[test]
+    fn gap_date_to_shield_detects_yesterday_only() {
+        let active = days(&[(2026, 11, 17)]);
+        let empty = BTreeSet::new();
+        assert_eq!(
+            super::gap_date_to_shield(&active, &empty, date(2026, 11, 19)),
+            Some(date(2026, 11, 18))
+        );
+        // Two missed days cannot be bridged by one shield.
+        assert_eq!(
+            super::gap_date_to_shield(&active, &empty, date(2026, 11, 20)),
+            None
         );
     }
 }

@@ -1,5 +1,6 @@
 export { AppHeader, type AppHeaderProps, type NavKey } from "./AppHeader";
 export { Avatar } from "./Avatar";
+export { BookFigure, type BookFigureProps } from "./BookFigure";
 export { Button, ButtonLink, type ButtonProps, type ButtonVariant, buttonClass } from "./Button";
 export { APP_NAME } from "./brand";
 export { Card, type CardTone } from "./Card";
@@ -39,7 +40,12 @@ export {
   type MasteryLevel,
   MasteryMeter,
 } from "./MasteryBadge";
-export { type Mission, MissionCard } from "./MissionCard";
+export { type Mission, MissionCard, type SweepBonus } from "./MissionCard";
+export {
+  asMascotAccessory,
+  MASCOT_ACCESSORIES,
+  type MascotAccessory,
+} from "./mascot/accessories";
 export {
   type Arm as MascotArm,
   type Brow as MascotBrow,
@@ -59,6 +65,8 @@ export { progressPercent } from "./progress";
 export { MermaidDiagram, RichText, type RichTextProps } from "./RichText";
 export { clampRating, type Rating, starsForScore } from "./rating";
 export { PagePreview, SourceChip } from "./Source";
+export { SourceDrawer, type SourceDrawerProps } from "./SourceDrawer";
+export { StaffLayout, type StaffLayoutProps } from "./StaffLayout";
 export { StarCount, StarRating } from "./Stars";
 export { ErrorState, LoadingState } from "./Status";
 export { Stepper } from "./Stepper";
@@ -69,11 +77,14 @@ export {
   isSubjectId,
   PRIMARY_PAINT,
   paintFor,
+  paletteIdFor,
   SUBJECTS,
   type Subject,
   type SubjectId,
   type SubjectPaint,
   subjectById,
+  subjectDisplayName,
+  subjectOrDynamic,
   subjectPaint,
 } from "./subjects";
 export { ToggleChip } from "./ToggleChip";

@@ -10,7 +10,6 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use belajar_core::stars::quiz_stars;
-use belajar_core::subject;
 use belajar_ports::lessons::Lesson;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -22,6 +21,7 @@ use crate::RequestId;
 use crate::api_error::{ApiError, ErrorBody, FieldError};
 use crate::current_student::CurrentStudent;
 use crate::error_codes::ErrorCode;
+use crate::routes::subject_catalog;
 use crate::state::AppState;
 use crate::store_errors;
 use crate::upstream_errors;
@@ -126,17 +126,25 @@ pub(crate) async fn create_lesson(
     student: CurrentStudent,
     ApiJson(req): ApiJson<CreateLessonRequest>,
 ) -> Response {
-    // A subject we do not know can never be validated further, so this is the whole validation.
-    let Some(subject) = subject::by_id(&req.subject_id) else {
-        return ApiError::invalid(vec![invalid("/subjectId", "one of our subject ids")])
-            .into_response(&id.0);
-    };
-
     let account = match state.accounts.get_student(student.student_id).await {
         Ok(account) => account,
         Err(err) => return store_errors::into_response(err, &id.0),
     };
-    let chapters = match state.upstream.chapters(account.grade, subject.mapel).await {
+    let subject = match subject_catalog::resolve_subject(
+        state.upstream.as_ref(),
+        account.grade,
+        &req.subject_id,
+    )
+    .await
+    {
+        Ok(Some(subject)) => subject,
+        Ok(None) => {
+            return ApiError::invalid(vec![invalid("/subjectId", "one of our subject ids")])
+                .into_response(&id.0);
+        }
+        Err(err) => return upstream_errors::into_response(&err, &id.0),
+    };
+    let chapters = match state.upstream.chapters(account.grade, &subject.mapel).await {
         Ok(chapters) => chapters,
         Err(err) => return upstream_errors::into_response(&err, &id.0),
     };
@@ -153,7 +161,7 @@ pub(crate) async fn create_lesson(
         .lessons
         .start(
             student.student_id,
-            subject.id,
+            &subject.id,
             &req.chapter_id,
             &chapter.title,
             now,

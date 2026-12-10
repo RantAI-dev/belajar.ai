@@ -13,13 +13,12 @@ use belajar_ports::upstream::{PracticeQuestion, PracticeType, QuestionKind, Sour
 use crate::wire::instant;
 use crate::wire::mastery::MasteryLevelDto;
 
-/// One question's kind as the client sees it.
+/// One question's kind as the client sees it. A story/scenario may accompany either kind.
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QuestionKindDto {
     Single,
     Multiple,
-    Story,
 }
 
 impl From<QuestionKind> for QuestionKindDto {
@@ -27,7 +26,6 @@ impl From<QuestionKind> for QuestionKindDto {
         match kind {
             QuestionKind::Single => Self::Single,
             QuestionKind::Multiple => Self::Multiple,
-            QuestionKind::Story => Self::Story,
         }
     }
 }
@@ -54,6 +52,7 @@ pub struct QuestionDto {
 
 /// The same source shape Tanya answers carry, so the web app has one type for both.
 pub use crate::routes::tanya::SourceDto;
+use crate::routes::tanya::pdf_page_fragment;
 
 /// One graded question of the review, in question order.
 #[derive(Debug, Serialize, ToSchema)]
@@ -249,6 +248,12 @@ pub(crate) fn source_dto(source: &Source, set_id: Uuid, question_id: &str) -> So
             .page_url
             .as_ref()
             .map(|_| format!("/v1/practice-sets/{set_id}/questions/{question_id}/page")),
+        preview_page: source.page_url.as_deref().and_then(pdf_page_fragment),
+        // Practice shows the page a question came from, not figures.
+        figure_url: None,
+        figure_caption: None,
+        bse_url: source.bse_url.clone(),
+        bse_catalog_url: source.bse_catalog_url.clone(),
     }
 }
 
@@ -296,6 +301,10 @@ mod tests {
             page: Some(70),
             cited: true,
             page_url: page_url.map(str::to_owned),
+            figure_url: None,
+            figure_caption: None,
+            bse_url: None,
+            bse_catalog_url: None,
         }
     }
 
