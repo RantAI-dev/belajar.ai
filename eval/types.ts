@@ -69,13 +69,27 @@ export type UpstreamSource = {
   readonly figure_caption?: string | null;
 };
 
+/** Why a request did not yield a usable answer. `kind` is where it broke, not what it means. */
+export type FailureKind = "http" | "sse" | "network" | "timeout";
+
+export type StreamFailure = {
+  readonly message: string;
+  /** The engine's error code, e.g. `pipeline_failed` or `retrieval_degraded`. */
+  readonly code?: string;
+  /** The engine's own status field, or the HTTP status for a non-2xx response. */
+  readonly status?: number;
+  readonly kind: FailureKind;
+};
+
 export type ChatTurnResult = {
   readonly text: string;
   readonly sources: readonly UpstreamSource[];
   readonly grounded: boolean;
   readonly retrievalScore: number | null;
   readonly elapsedMs: number;
-  readonly error?: string;
+  /** True once the final chunk (the one carrying `grounded`) arrived. */
+  readonly completed: boolean;
+  readonly error?: StreamFailure;
 };
 
 export type PracticeOption = {
@@ -100,13 +114,31 @@ export type CheckOutcome = {
   readonly detail: string;
 };
 
+/** `infra` is an outage (network, timeout, 5xx, retrieval_degraded), never a model answer. */
+export type CaseStatus = "pass" | "fail" | "infra";
+
 export type CaseReport = {
   readonly id: string;
   readonly capability: Capability;
   readonly category: string;
   readonly grade: number;
   readonly passed: boolean;
+  readonly status: CaseStatus;
   readonly elapsedMs: number;
   readonly checks: readonly CheckOutcome[];
   readonly preview: string;
+  readonly reason?: string;
+};
+
+/** One line of `events.jsonl`: the outcome of one case, written as soon as it completes. */
+export type RunEvent = {
+  readonly id: string;
+  readonly runner: string;
+  readonly status: CaseStatus;
+  readonly elapsedMs: number;
+  readonly capability?: string;
+  readonly bucket?: string;
+  readonly reason?: string;
+  readonly detail?: string;
+  readonly at: string;
 };

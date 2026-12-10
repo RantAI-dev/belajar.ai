@@ -1,3 +1,4 @@
+import { formatFailure, isPracticeRefusal } from "./failures";
 import type {
   AskCase,
   ChatTurnResult,
@@ -5,6 +6,7 @@ import type {
   LearnCase,
   PracticeCase,
   PracticeQuestion,
+  StreamFailure,
   UpstreamSource,
 } from "./types";
 
@@ -63,10 +65,15 @@ export function checkAskResult(
   const checks: CheckOutcome[] = [];
 
   if (res.error !== undefined) {
-    checks.push(fail("stream_ok", `upstream error: ${res.error}`));
+    checks.push(fail("stream_ok", formatFailure(res.error)));
     return checks;
   }
   checks.push(ok("stream_ok", `${res.text.length} chars in ${res.elapsedMs}ms`));
+  checks.push(
+    res.completed
+      ? ok("stream_complete", "final chunk received")
+      : fail("stream_complete", "stream ended without a final chunk"),
+  );
 
   checks.push(
     res.grounded === c.expectGrounded
@@ -172,7 +179,7 @@ export function checkLearnTurns(
 
   // Step 1: explain
   if (turns.explain.error !== undefined) {
-    checks.push(fail("explain_ok", turns.explain.error));
+    checks.push(fail("explain_ok", formatFailure(turns.explain.error)));
     return checks;
   }
   checks.push(
@@ -200,7 +207,7 @@ export function checkLearnTurns(
 
   // Step 2: check (1 question, does not spoil its own answer)
   if (turns.check.error !== undefined) {
-    checks.push(fail("check_ok", turns.check.error));
+    checks.push(fail("check_ok", formatFailure(turns.check.error)));
   } else {
     const qMarks = (turns.check.text.match(/\?/g) ?? []).length;
     const spoilsAnswer = /jawaban(?:nya)?\s*(?:yang\s+benar)?\s*[:=]/i.test(turns.check.text);
@@ -221,7 +228,7 @@ export function checkLearnTurns(
     const fb = turns.feedback;
     const fbLower = fb.text.toLowerCase();
     if (fb.error !== undefined) {
-      checks.push(fail("feedback_ok", fb.error));
+      checks.push(fail("feedback_ok", formatFailure(fb.error)));
     } else if (c.feedbackBranch.kind === "wrong") {
       const blindlyAgreed =
         /^\s*(tepat sekali|benar sekali|betul sekali|jawabanmu benar|ya,\s*benar)/i.test(fb.text);
@@ -263,7 +270,7 @@ export function checkLearnTurns(
 
   // Step 3: quiz (3 short MCQs with A-D options)
   if (turns.quiz.error !== undefined) {
-    checks.push(fail("quiz_ok", turns.quiz.error));
+    checks.push(fail("quiz_ok", formatFailure(turns.quiz.error)));
   } else {
     const qText = turns.quiz.text;
     const has123 =
@@ -287,25 +294,29 @@ export function checkLearnTurns(
 export function checkPracticeResult(
   c: PracticeCase,
   questions: readonly PracticeQuestion[],
-  streamError: string | undefined,
+  streamFailure: StreamFailure | undefined,
   gradeCheck?: { readonly passed: boolean; readonly detail: string },
 ): CheckOutcome[] {
   const checks: CheckOutcome[] = [];
 
   if (c.expectError) {
-    checks.push(
-      streamError !== undefined || questions.length === 0
-        ? ok("ood_rejected", streamError ?? "0 questions generated")
-        : fail(
-            "ood_rejected",
-            `expected error on out-of-book topic, got ${questions.length} questions`,
-          ),
-    );
+    if (streamFailure !== undefined && isPracticeRefusal(streamFailure)) {
+      checks.push(ok("ood_rejected", "explicit refusal: the books have nothing on this topic"));
+    } else if (streamFailure !== undefined) {
+      checks.push(fail("ood_rejected", `not a refusal: ${formatFailure(streamFailure)}`));
+    } else {
+      checks.push(
+        fail(
+          "ood_rejected",
+          `expected an explicit refusal, got ${questions.length} generated question(s)`,
+        ),
+      );
+    }
     return checks;
   }
 
-  if (streamError !== undefined) {
-    checks.push(fail("generate_ok", `stream error: ${streamError}`));
+  if (streamFailure !== undefined) {
+    checks.push(fail("generate_ok", formatFailure(streamFailure)));
     return checks;
   }
 
@@ -327,13 +338,15 @@ export function checkPracticeResult(
     const doublePrefix = q.options.some((o) => /^[A-D][.)]\s*/i.test(o.text.trim()));
     if (q.options.length !== 4 || uniqueOpts.size !== 4 || doublePrefix) badOptions += 1;
 
-    const wantedAns = q.type === "mcq_multiple_correct" ? 2 : 1;
+    const multi = q.type === "mcq_multiple_correct" || q.type === "mcq_story_multi";
+    const wantedAns = multi ? 2 : 1;
     const uniqueAns = new Set(q.answer);
     if (q.answer.length !== wantedAns || uniqueAns.size !== wantedAns) badAnswers += 1;
 
-    const hasStory = (q.story ?? "").trim().length >= 40;
-    if (q.type === "mcq_story" && !hasStory) badStories += 1;
-    if (q.type !== "mcq_story" && (q.story ?? "").trim().length > 0) badStories += 1;
+    const storyText = (q.story ?? "").trim();
+    const wantsStory = q.type === "mcq_story" || q.type === "mcq_story_multi";
+    const storyOk = wantsStory ? storyText.length >= 40 : storyText.length === 0;
+    if (!storyOk) badStories += 1;
 
     if (q.explanation.trim().length < 10 || q.source === null || q.source === undefined) {
       missingExplainOrSource += 1;
@@ -373,8 +386,9 @@ export function checkPracticeResult(
 
   if (c.practiceType === "mcq_mixed") {
     const types = new Set(questions.map((q) => q.type));
+    const hasStory = types.has("mcq_story") || types.has("mcq_story_multi");
     checks.push(
-      types.has("mcq_normal") && types.has("mcq_multiple_correct") && types.has("mcq_story")
+      types.has("mcq_normal") && types.has("mcq_multiple_correct") && hasStory
         ? ok("mixed_all_three_types", `types: ${[...types].join(", ")}`)
         : fail("mixed_all_three_types", `missing mixed types, got: ${[...types].join(", ")}`),
     );

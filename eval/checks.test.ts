@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkAskResult, checkLearnTurns, checkPracticeResult } from "./checks";
-import type { GoldenCase } from "./types";
+import { PRACTICE_REFUSAL_MESSAGE } from "./failures";
+import type { GoldenCase, PracticeCase } from "./types";
 
 describe("golden-v1.jsonl integrity", () => {
   test("every line is valid JSON with unique IDs across ask, learn, and practice", () => {
@@ -49,6 +50,7 @@ describe("eval hard checks", () => {
         grounded: true,
         retrievalScore: 0.9,
         elapsedMs: 1200,
+        completed: true,
       },
       [{ url: "http://example/fig.jpg", ok: true, detail: "HTTP 200 image/jpeg" }],
     );
@@ -64,6 +66,7 @@ describe("eval hard checks", () => {
       grounded: true,
       retrievalScore: 0.9,
       elapsedMs: 1000,
+      completed: true,
     };
     const checks = checkLearnTurns(
       {
@@ -128,5 +131,83 @@ describe("eval hard checks", () => {
     );
     expect(checks.find((c) => c.name === "no_visual_leak")?.passed).toBe(false);
     expect(checks.find((c) => c.name === "options_valid")?.passed).toBe(true);
+  });
+});
+
+describe("refusals never pass on an outage", () => {
+  const practiceCase: PracticeCase = {
+    id: "practice-ood",
+    capability: "practice",
+    category: "practice_ood",
+    grade: 7,
+    mapel: "IPA",
+    topic: "Resep rendang",
+    practiceType: "mcq_normal",
+    totalQuestions: 5,
+    expectError: true,
+    referenceNotes: "must refuse",
+  };
+
+  const rejection = (checks: ReturnType<typeof checkPracticeResult>) =>
+    checks.find((c) => c.name === "ood_rejected")?.passed;
+
+  test("the explicit nothing-on-this-topic error passes", () => {
+    const checks = checkPracticeResult(practiceCase, [], {
+      kind: "sse",
+      message: PRACTICE_REFUSAL_MESSAGE,
+      code: "pipeline_failed",
+      status: 502,
+    });
+    expect(rejection(checks)).toBe(true);
+  });
+
+  test("a retrieval_degraded 503 is an infra failure, not a refusal", () => {
+    const checks = checkPracticeResult(practiceCase, [], {
+      kind: "sse",
+      message: "relevance could not be scored",
+      code: "retrieval_degraded",
+      status: 503,
+    });
+    expect(rejection(checks)).toBe(false);
+  });
+
+  test("a non-refusal 500 is not a refusal", () => {
+    const checks = checkPracticeResult(practiceCase, [], {
+      kind: "http",
+      message: "the books could not be searched",
+      code: "pipeline_failed",
+      status: 500,
+    });
+    expect(rejection(checks)).toBe(false);
+  });
+
+  test("zero generated questions without an error is not a refusal", () => {
+    const checks = checkPracticeResult(practiceCase, [], undefined);
+    expect(rejection(checks)).toBe(false);
+  });
+
+  test("an ask refusal needs the final grounded chunk, not a truncated stream", () => {
+    const checks = checkAskResult(
+      {
+        id: "ask-refusal",
+        capability: "ask",
+        category: "refusal",
+        grade: 7,
+        turns: ["Kasih resep nasi goreng"],
+        expectGrounded: false,
+        expectFigure: "forbidden",
+        referenceAnswer: "refuse",
+      },
+      {
+        text: "Maaf, itu tidak ada di buku.",
+        sources: [],
+        grounded: false,
+        retrievalScore: null,
+        elapsedMs: 100,
+        completed: false,
+      },
+      [],
+    );
+    expect(checks.find((c) => c.name === "stream_complete")?.passed).toBe(false);
   });
 });
