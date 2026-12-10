@@ -8,6 +8,7 @@ export const MESSAGES = {
   wrongCurrentPassword: "Kata sandi lama salah.",
   network: "Tidak bisa terhubung. Periksa internetmu, lalu coba lagi.",
   generic: "Ada yang tidak beres di pihak kami. Coba lagi sebentar lagi.",
+  busy: "Lagi ada gangguan sebentar. Coba lagi dalam beberapa saat, ya.",
   checkFields: "Ada isian yang perlu diperbaiki.",
 } as const;
 
@@ -84,6 +85,8 @@ export const generalMessage = (problem: ApiProblem): string => {
   if (problem.code === "network") return MESSAGES.network;
   if (problem.code === "rate_limited") return rateLimitMessage(problem.retryAfterSeconds);
   if (problem.code === "invalid_request") return MESSAGES.checkFields;
+  // A dependency is briefly down or slow: retrying helps, and nothing is wrong with the question.
+  if (problem.code === "unavailable" || problem.code === "timeout") return MESSAGES.busy;
   return MESSAGES.generic;
 };
 

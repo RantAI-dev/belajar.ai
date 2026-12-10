@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   fieldHint,
+  generalMessage,
   loginMessage,
   MESSAGES,
   passwordChangeMessage,
@@ -84,6 +85,12 @@ describe("messages", () => {
         problem("invalid_request", { fieldErrors: { "/newPassword": "too_short" } }),
       ).fields,
     ).toEqual({ newPassword: "Kata sandi baru minimal 8 karakter." });
+  });
+
+  test("a dependency that is briefly down asks for a retry, never the generic failure", () => {
+    expect(generalMessage(problem("unavailable", { status: 503 }))).toBe(MESSAGES.busy);
+    expect(generalMessage(problem("timeout", { status: 504 }))).toBe(MESSAGES.busy);
+    expect(generalMessage(problem("upstream_failed", { status: 502 }))).toBe(MESSAGES.generic);
   });
 
   test("invalid_request without field errors is one sentence", () => {
