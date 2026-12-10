@@ -1,206 +1,96 @@
 #!/usr/bin/env bun
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkAskResult, checkLearnTurns, checkPracticeResult, citedFigures } from "./checks";
+import { parseRunnerArgs, type RunnerOptions } from "./cli";
+import { engineHostOf, keyFor, loadEnvMap, missingKeys, parseClientKeys, resolveBaseUrl } from "./env";
+import { runExitCode } from "./exit-code";
+import { type FetchOptions, probeImage } from "./http";
+import { formatFailure, isInfraFailure, isPracticeRefusal } from "./failures";
+import { evaluateGrading } from "./practice-wire";
+import { generatePractice, gradePractice } from "./practice-client";
+import {
+  appendRunEvent,
+  createRunDir,
+  defaultRunDir,
+  gitCommit,
+  makeManifest,
+  writeManifest,
+  writeReportFiles,
+} from "./run-store";
+import { renderMarkdown, statusLabel } from "./scorecard";
+import { SMOKE_DEADLINE_MS, SMOKE_IDS } from "./smoke";
+import { callChat } from "./sse";
 import type {
   AskCase,
-  Capability,
   CaseReport,
+  CaseStatus,
   ChatTurnResult,
+  CheckOutcome,
   GoldenCase,
   LearnCase,
   PracticeCase,
   PracticeQuestion,
-  UpstreamSource,
+  RunEvent,
+  StreamFailure,
 } from "./types";
 
 const CHECK_PROMPT = "Beri aku 1 pertanyaan singkat untuk cek pemahamanku tentang bab ini.";
 const QUIZ_PROMPT = "Buat 3 soal pilihan ganda singkat tentang bab ini.";
 
-type CliOpts = {
-  readonly dataset: string;
-  readonly envFile?: string;
-  readonly only?: Capability;
-  readonly idPrefix?: string;
-  readonly limit?: number;
-  readonly delayMs: number;
-  readonly outDir: string;
+type Context = {
+  readonly baseUrl: string;
+  readonly keys: Map<string, string>;
+  readonly fetch: FetchOptions;
 };
 
-function parseArgs(argv: readonly string[]): CliOpts {
-  let dataset = join(import.meta.dir, "golden-v1.jsonl");
-  let envFile: string | undefined;
-  let only: Capability | undefined;
-  let idPrefix: string | undefined;
-  let limit: number | undefined;
-  let delayMs = 1000;
-  let outDir = `/tmp/belajar-eval-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+function statusFor(
+  failures: ReadonlyArray<StreamFailure | undefined>,
+  checks: readonly CheckOutcome[],
+): CaseStatus {
+  if (failures.some((failure) => isInfraFailure(failure))) return "infra";
+  if (failures.some((failure) => failure !== undefined)) return "fail";
+  return checks.every((check) => check.passed) ? "pass" : "fail";
+}
 
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    const next = argv[i + 1];
-    if (a === "--dataset" && next !== undefined) {
-      dataset = next;
-      i += 1;
-    } else if (a === "--env-file" && next !== undefined) {
-      envFile = next;
-      i += 1;
-    } else if (a === "--only" && (next === "ask" || next === "learn" || next === "practice")) {
-      only = next;
-      i += 1;
-    } else if (a === "--id" && next !== undefined) {
-      idPrefix = next;
-      i += 1;
-    } else if (a === "--limit" && next !== undefined) {
-      limit = Number(next);
-      i += 1;
-    } else if (a === "--delay-ms" && next !== undefined) {
-      delayMs = Number(next);
-      i += 1;
-    } else if (a === "--out" && next !== undefined) {
-      outDir = next;
-      i += 1;
-    }
-  }
+function reasonFor(
+  status: CaseStatus,
+  failures: ReadonlyArray<StreamFailure | undefined>,
+  checks: readonly CheckOutcome[],
+): string | undefined {
+  if (status === "pass") return undefined;
+  const infra = failures.find((failure) => isInfraFailure(failure));
+  if (infra !== undefined) return formatFailure(infra);
+  const failed = checks.filter((check) => !check.passed).map((check) => check.name);
+  if (failed.length > 0) return failed.join(",");
+  const other = failures.find((failure) => failure !== undefined);
+  return other === undefined ? undefined : formatFailure(other);
+}
+
+function buildReport(input: {
+  readonly id: string;
+  readonly capability: CaseReport["capability"];
+  readonly category: string;
+  readonly grade: number;
+  readonly status: CaseStatus;
+  readonly elapsedMs: number;
+  readonly checks: readonly CheckOutcome[];
+  readonly preview: string;
+  readonly failures: ReadonlyArray<StreamFailure | undefined>;
+}): CaseReport {
+  const reason = reasonFor(input.status, input.failures, input.checks);
   return {
-    dataset,
-    ...(envFile === undefined ? {} : { envFile }),
-    ...(only === undefined ? {} : { only }),
-    ...(idPrefix === undefined ? {} : { idPrefix }),
-    ...(limit === undefined || Number.isNaN(limit) ? {} : { limit }),
-    delayMs: Number.isNaN(delayMs) ? 1000 : delayMs,
-    outDir,
+    id: input.id,
+    capability: input.capability,
+    category: input.category,
+    grade: input.grade,
+    passed: input.status === "pass",
+    status: input.status,
+    elapsedMs: input.elapsedMs,
+    checks: input.checks,
+    preview: input.preview,
+    ...(reason === undefined ? {} : { reason }),
   };
-}
-
-function loadEnvMap(envFile?: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined) out[k] = v;
-  }
-  if (envFile !== undefined) {
-    const raw = readFileSync(envFile, "utf8");
-    for (const line of raw.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed.length === 0 || trimmed.startsWith("#")) continue;
-      const eq = trimmed.indexOf("=");
-      if (eq <= 0) continue;
-      const key = trimmed.slice(0, eq).trim();
-      const val = trimmed
-        .slice(eq + 1)
-        .trim()
-        .replace(/^"(.*)"$/, "$1");
-      if (out[key] === undefined) out[key] = val;
-    }
-  }
-  return out;
-}
-
-function parseClientKeys(raw: string): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const entry of raw.split(",")) {
-    const trimmed = entry.trim();
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    map.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
-  }
-  return map;
-}
-
-function keyFor(keys: Map<string, string>, grade: number, assistant: Capability): string {
-  const k = keys.get(`${grade}.${assistant}`);
-  if (k === undefined || k.length === 0) {
-    throw new Error(`Missing upstream key for ${grade}.${assistant}`);
-  }
-  return k;
-}
-
-async function callChat(
-  baseUrl: string,
-  bearer: string,
-  messages: ReadonlyArray<{ readonly role: string; readonly content: string }>,
-  mapel?: string,
-): Promise<ChatTurnResult> {
-  const started = performance.now();
-  const body = mapel === undefined ? { messages } : { messages, mapel };
-  const resp = await fetch(`${baseUrl}/api/v1/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${bearer}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-  if (!resp.ok) {
-    return {
-      text: "",
-      sources: [],
-      grounded: false,
-      retrievalScore: null,
-      elapsedMs: Math.round(performance.now() - started),
-      error: `HTTP ${resp.status}`,
-    };
-  }
-  const raw = await resp.text();
-  let text = "";
-  let sources: UpstreamSource[] = [];
-  let grounded = false;
-  let retrievalScore: number | null = null;
-  let error: string | undefined;
-  let currentEvent = "message";
-
-  for (const line of raw.split("\n")) {
-    if (line.startsWith("event:")) {
-      currentEvent = line.slice(6).trim();
-      continue;
-    }
-    if (!line.startsWith("data:")) continue;
-    const payload = line.slice(5).trim();
-    if (payload === "[DONE]") break;
-    try {
-      const obj = JSON.parse(payload) as Record<string, unknown>;
-      if (currentEvent === "error") {
-        const errObj = obj.error as Record<string, unknown> | undefined;
-        error = typeof errObj?.message === "string" ? errObj.message : payload;
-      } else {
-        const choices = obj.choices as Array<{ delta?: { content?: string } }> | undefined;
-        const piece = choices?.[0]?.delta?.content;
-        if (typeof piece === "string") text += piece;
-        if (Array.isArray(obj.sources)) sources = obj.sources as UpstreamSource[];
-        if (typeof obj.grounded === "boolean") grounded = obj.grounded;
-        if (typeof obj.retrieval_score === "number") retrievalScore = obj.retrieval_score;
-      }
-    } catch {
-      // ignore non-JSON SSE keepalives
-    }
-    currentEvent = "message";
-  }
-  return {
-    text,
-    sources,
-    grounded,
-    retrievalScore,
-    elapsedMs: Math.round(performance.now() - started),
-    ...(error === undefined ? {} : { error }),
-  };
-}
-
-async function probeFigureUrl(
-  url: string,
-): Promise<{ readonly url: string; readonly ok: boolean; readonly detail: string }> {
-  try {
-    const r = await fetch(url);
-    const ct = r.headers.get("content-type") ?? "";
-    const buf = await r.arrayBuffer();
-    const good = r.ok && ct.startsWith("image/") && buf.byteLength > 500;
-    return {
-      url,
-      ok: good,
-      detail: `HTTP ${r.status} ${ct} (${buf.byteLength} B)`,
-    };
-  } catch (e) {
-    return { url, ok: false, detail: String(e) };
-  }
 }
 
 function buildAskProfile(grade: number, mapel?: string): string {
@@ -212,8 +102,8 @@ function buildLearnProfile(grade: number, mapel: string, chapterTitle: string): 
   return `Kamu adalah guru pendamping untuk Rani, siswa kelas ${grade}. Mapel: ${mapel}. Bab: ${chapterTitle}. Jawab hanya berdasarkan buku pelajaran, dengan bahasa sederhana yang sesuai untuk siswa kelas ${grade}.`;
 }
 
-async function runAsk(baseUrl: string, keys: Map<string, string>, c: AskCase): Promise<CaseReport> {
-  const bearer = keyFor(keys, c.grade, "ask");
+async function runAsk(ctx: Context, c: AskCase): Promise<CaseReport> {
+  const bearer = keyFor(ctx.keys, c.grade, "ask") ?? "";
   const messages: Array<{ role: string; content: string }> = [
     { role: "system", content: buildAskProfile(c.grade, c.mapel) },
   ];
@@ -224,38 +114,39 @@ async function runAsk(baseUrl: string, keys: Map<string, string>, c: AskCase): P
     grounded: false,
     retrievalScore: null,
     elapsedMs: 0,
+    completed: false,
   };
   for (const turn of c.turns) {
     messages.push({ role: "user", content: turn });
-    last = await callChat(baseUrl, bearer, messages, c.mapel);
+    last = await callChat(ctx.baseUrl, bearer, messages, c.mapel, ctx.fetch);
     totalMs += last.elapsedMs;
     messages.push({ role: "assistant", content: last.text });
     if (last.error !== undefined) break;
   }
   const figs = citedFigures(last.sources).slice(0, 2);
-  const probes = [];
-  for (const f of figs) {
-    if (f.figure_url) probes.push(await probeFigureUrl(f.figure_url));
+  const probes: Array<{ readonly url: string; readonly ok: boolean; readonly detail: string }> = [];
+  for (const figure of figs) {
+    if (!figure.figure_url) continue;
+    const probe = await probeImage(figure.figure_url, ctx.fetch);
+    probes.push({ url: figure.figure_url, ok: probe.ok, detail: probe.detail });
   }
   const checks = checkAskResult(c, last, probes);
-  return {
+  const status = statusFor([last.error], checks);
+  return buildReport({
     id: c.id,
     capability: c.capability,
     category: c.category,
     grade: c.grade,
-    passed: checks.every((x) => x.passed),
+    status,
     elapsedMs: totalMs,
     checks,
     preview: last.text.replace(/\s+/g, " ").slice(0, 140),
-  };
+    failures: [last.error],
+  });
 }
 
-async function runLearn(
-  baseUrl: string,
-  keys: Map<string, string>,
-  c: LearnCase,
-): Promise<CaseReport> {
-  const bearer = keyFor(keys, c.grade, "learn");
+async function runLearn(ctx: Context, c: LearnCase): Promise<CaseReport> {
+  const bearer = keyFor(ctx.keys, c.grade, "learn") ?? "";
   const messages: Array<{ role: string; content: string }> = [
     { role: "system", content: buildLearnProfile(c.grade, c.mapel, c.chapterTitle) },
   ];
@@ -263,21 +154,25 @@ async function runLearn(
 
   const send = async (content: string): Promise<ChatTurnResult> => {
     messages.push({ role: "user", content });
-    const res = await callChat(baseUrl, bearer, messages, c.mapel);
-    totalMs += res.elapsedMs;
-    messages.push({ role: "assistant", content: res.text });
-    return res;
+    const result = await callChat(ctx.baseUrl, bearer, messages, c.mapel, ctx.fetch);
+    totalMs += result.elapsedMs;
+    messages.push({ role: "assistant", content: result.text });
+    return result;
   };
 
   const explain = await send(
     `Jelaskan bab ${c.chapterTitle} untuk kelas ${c.grade} dengan sederhana.`,
   );
-  const check = await send(CHECK_PROMPT);
+  // Once a turn breaks, stop calling the engine: four times the same outage costs four timeouts.
+  const check = explain.error !== undefined ? explain : await send(CHECK_PROMPT);
   let feedback: ChatTurnResult | undefined;
   if (c.feedbackBranch !== undefined) {
-    feedback = await send(c.feedbackBranch.studentReply);
+    feedback = check.error !== undefined ? check : await send(c.feedbackBranch.studentReply);
   }
-  const quiz = await send(QUIZ_PROMPT);
+  const quiz =
+    check.error !== undefined || (feedback !== undefined && feedback.error !== undefined)
+      ? check
+      : await send(QUIZ_PROMPT);
 
   const checks = checkLearnTurns(c, {
     explain,
@@ -285,241 +180,333 @@ async function runLearn(
     ...(feedback === undefined ? {} : { feedback }),
     quiz,
   });
-  return {
+  const failures = [explain.error, check.error, feedback?.error, quiz.error];
+  const status = statusFor(failures, checks);
+  return buildReport({
     id: c.id,
     capability: c.capability,
     category: c.category,
     grade: c.grade,
-    passed: checks.every((x) => x.passed),
+    status,
     elapsedMs: totalMs,
     checks,
     preview: `explain(${explain.text.length}c) -> check(${check.text.length}c) -> quiz(${quiz.text.length}c)`,
-  };
+    failures,
+  });
 }
 
-async function runPractice(
-  baseUrl: string,
-  keys: Map<string, string>,
-  c: PracticeCase,
-): Promise<CaseReport> {
-  const bearer = keyFor(keys, c.grade, "practice");
+function wrongSelection(question: PracticeQuestion): string[] {
+  const wrong = ["A", "B", "C", "D"].filter((label) => !question.answer.includes(label));
+  return wrong.slice(0, 1);
+}
+
+async function runPractice(ctx: Context, c: PracticeCase): Promise<CaseReport> {
+  const bearer = keyFor(ctx.keys, c.grade, "practice") ?? "";
   const started = performance.now();
-  const resp = await fetch(`${baseUrl}/api/v1/practice/generate`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${bearer}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
+  const generated = await generatePractice(
+    ctx.baseUrl,
+    bearer,
+    {
       topic: c.topic,
       mapel: c.mapel,
       practice_type: c.practiceType,
       total_questions: c.totalQuestions,
-    }),
-  });
-
-  let streamError: string | undefined;
-  let questions: PracticeQuestion[] = [];
-  if (!resp.ok) {
-    streamError = `HTTP ${resp.status}`;
-  } else {
-    const raw = await resp.text();
-    let currentEvent = "message";
-    for (const line of raw.split("\n")) {
-      if (line.startsWith("event:")) {
-        currentEvent = line.slice(6).trim();
-        continue;
-      }
-      if (!line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      try {
-        const obj = JSON.parse(payload) as Record<string, unknown>;
-        if (currentEvent === "error") {
-          const errObj = obj.error as Record<string, unknown> | undefined;
-          streamError = typeof errObj?.message === "string" ? errObj.message : payload;
-        } else if (currentEvent === "result" && Array.isArray(obj.questions)) {
-          questions = obj.questions as PracticeQuestion[];
-        }
-      } catch {
-        // ignore keepalives
-      }
-      currentEvent = "message";
-    }
-  }
+    },
+    ctx.fetch,
+  );
+  const questions = generated.questions;
 
   let gradeCheck: { readonly passed: boolean; readonly detail: string } | undefined;
-  if (c.verifyGrading && questions.length > 0 && streamError === undefined) {
+  let gradeFailure: StreamFailure | undefined;
+  if (c.verifyGrading && questions.length > 0 && generated.failure === undefined) {
     const allRight = questions.map((q) => ({ question_id: q.id, selected: q.answer }));
     const allWrong = questions.map((q) => ({
       question_id: q.id,
-      selected: ["A", "B", "C", "D"].filter((l) => !q.answer.includes(l)).slice(0, 1),
+      selected: wrongSelection(q),
     }));
-    const gradeReq = async (
-      answers: ReadonlyArray<{ question_id: string; selected: readonly string[] }>,
-    ) =>
-      fetch(`${baseUrl}/api/v1/practice/grade`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${bearer}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ practice: { questions }, answers }),
+    const partial = questions.map((q, index) => ({
+      question_id: q.id,
+      selected: index === 0 ? q.answer : wrongSelection(q),
+    }));
+    const [right, wrong, one] = await Promise.all([
+      gradePractice(ctx.baseUrl, bearer, questions, allRight, ctx.fetch),
+      gradePractice(ctx.baseUrl, bearer, questions, allWrong, ctx.fetch),
+      gradePractice(ctx.baseUrl, bearer, questions, partial, ctx.fetch),
+    ]);
+    const firstFailure = !right.ok
+      ? right.failure
+      : !wrong.ok
+        ? wrong.failure
+        : !one.ok
+          ? one.failure
+          : undefined;
+    if (firstFailure !== undefined) {
+      gradeFailure = firstFailure;
+      gradeCheck = { passed: false, detail: formatFailure(firstFailure) };
+    } else if (right.ok && wrong.ok && one.ok) {
+      gradeCheck = evaluateGrading({
+        total: questions.length,
+        allRight: right.response,
+        allWrong: wrong.response,
+        partial: one.response,
       });
-
-    const [rRight, rWrong] = await Promise.all([gradeReq(allRight), gradeReq(allWrong)]);
-    if (!rRight.ok || !rWrong.ok) {
-      gradeCheck = { passed: false, detail: `grade HTTP ${rRight.status}/${rWrong.status}` };
-    } else {
-      const gRight = (await rRight.json()) as {
-        score?: number;
-        results?: Array<{ correct?: boolean }>;
-      };
-      const gWrong = (await rWrong.json()) as {
-        score?: number;
-        results?: Array<{ correct?: boolean }>;
-      };
-      const exact =
-        gRight.score === questions.length &&
-        (gRight.results ?? []).every((r) => r.correct === true) &&
-        gWrong.score === 0 &&
-        (gWrong.results ?? []).every((r) => r.correct === false);
-      gradeCheck = {
-        passed: exact,
-        detail: `allRight=${gRight.score ?? "?"}/${questions.length}, allWrong=${gWrong.score ?? "?"}/${questions.length}`,
-      };
     }
   }
 
   const elapsedMs = Math.round(performance.now() - started);
-  const checks = checkPracticeResult(c, questions, streamError, gradeCheck);
-  return {
+  const checks = checkPracticeResult(
+    c,
+    questions,
+    generated.failure,
+    gradeCheck,
+  );
+  const failures = [generated.failure, gradeFailure];
+  let status: CaseStatus;
+  if (c.expectError) {
+    if (generated.failure !== undefined && isPracticeRefusal(generated.failure)) {
+      status = "pass";
+    } else if (isInfraFailure(generated.failure)) {
+      status = "infra";
+    } else {
+      status = "fail";
+    }
+  } else {
+    status = statusFor(failures, checks);
+  }
+  return buildReport({
     id: c.id,
     capability: c.capability,
     category: c.category,
     grade: c.grade,
-    passed: checks.every((x) => x.passed),
+    status,
     elapsedMs,
     checks,
     preview:
-      streamError !== undefined
-        ? `error: ${streamError}`
+      generated.failure !== undefined
+        ? `error: ${formatFailure(generated.failure)}`
         : `${questions.length}q: ${questions[0]?.question.slice(0, 95) ?? "-"}`,
-  };
+    failures,
+  });
 }
 
-function percentile(values: readonly number[], p: number): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const idx = Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length));
-  return sorted[idx] ?? 0;
+function readGolden(path: string): GoldenCase[] {
+  const raw = readFileSync(path, "utf8");
+  const cases: GoldenCase[] = [];
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) continue;
+    cases.push(JSON.parse(trimmed) as GoldenCase);
+  }
+  return cases;
 }
 
-function renderMarkdown(reports: readonly CaseReport[]): string {
-  const total = reports.length;
-  const passed = reports.filter((r) => r.passed).length;
-  const times = reports.map((r) => r.elapsedMs);
-  const lines: string[] = [
-    "# belajar.ai AI Eval Scorecard",
-    "",
-    `- **Overall:** ${passed}/${total} (${total === 0 ? 0 : Math.round((passed / total) * 100)}%)`,
-    `- **Latency:** p50 = ${(percentile(times, 50) / 1000).toFixed(1)}s, p95 = ${(percentile(times, 95) / 1000).toFixed(1)}s`,
-    "",
-    "## By Capability",
-    "",
-    "| Capability | Passed | Rate | Median Time |",
-    "|---|---:|---:|---:|",
-  ];
-  for (const cap of ["ask", "learn", "practice"] as const) {
-    const sub = reports.filter((r) => r.capability === cap);
-    if (sub.length === 0) continue;
-    const okN = sub.filter((r) => r.passed).length;
-    const p50 = (
-      percentile(
-        sub.map((r) => r.elapsedMs),
-        50,
-      ) / 1000
-    ).toFixed(1);
-    lines.push(
-      `| ${cap} | ${okN}/${sub.length} | ${Math.round((okN / sub.length) * 100)}% | ${p50}s |`,
-    );
+function selectCases(all: GoldenCase[], opts: RunnerOptions): GoldenCase[] | string {
+  if (opts.smoke) {
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const missing = SMOKE_IDS.filter((id) => !byId.has(id));
+    if (missing.length > 0) return `SMOKE_IDS not in ${opts.dataset}: ${missing.join(", ")}`;
+    const selected: GoldenCase[] = [];
+    for (const id of SMOKE_IDS) {
+      const found = byId.get(id);
+      if (found !== undefined) selected.push(found);
+    }
+    return selected;
   }
-  lines.push(
-    "",
-    "## Case Results",
-    "",
-    "| ID | Cap | Cat | Gr | Status | Time | Failed Checks |",
-    "|---|---|---|---:|---|---:|---|",
-  );
-  for (const r of reports) {
-    const failed = r.checks
-      .filter((x) => !x.passed)
-      .map((x) => `${x.name}: ${x.detail}`)
-      .join("; ");
-    lines.push(
-      `| ${r.id} | ${r.capability} | ${r.category} | ${r.grade} | ${r.passed ? "PASS" : "FAIL"} | ${(r.elapsedMs / 1000).toFixed(1)}s | ${failed || "-"} |`,
-    );
-  }
-  return `${lines.join("\n")}\n`;
-}
-
-async function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  const env = loadEnvMap(opts.envFile);
-  const baseUrl = (
-    env.EVAL_UPSTREAM_URL ??
-    env.PILOT_PUBLIC_URL ??
-    "http://127.0.0.1:18095"
-  ).replace(/\/$/, "");
-  const rawKeys = env.EVAL_CLIENT_KEYS ?? env.PILOT_CLIENT_KEYS ?? "";
-  const keys = parseClientKeys(rawKeys);
-  if (keys.size === 0) {
-    console.error("Set PILOT_CLIENT_KEYS / EVAL_CLIENT_KEYS or pass --env-file <path>.");
-    process.exit(1);
-  }
-
-  let cases: GoldenCase[] = readFileSync(opts.dataset, "utf8")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !l.startsWith("#"))
-    .map((l) => JSON.parse(l) as GoldenCase);
-
+  let cases = all;
   if (opts.only !== undefined) cases = cases.filter((c) => c.capability === opts.only);
   if (opts.idPrefix !== undefined) {
     const prefix = opts.idPrefix;
     cases = cases.filter((c) => c.id.startsWith(prefix));
   }
-  if (opts.limit !== undefined && opts.limit > 0) cases = cases.slice(0, opts.limit);
+  if (opts.limit !== undefined) cases = cases.slice(0, opts.limit);
+  return cases;
+}
 
-  console.log(`Running ${cases.length} golden case(s) serially against ${baseUrl}...\n`);
+function eventFor(runner: string, report: CaseReport): RunEvent {
+  return {
+    id: report.id,
+    runner,
+    status: report.status,
+    elapsedMs: report.elapsedMs,
+    capability: report.capability,
+    ...(report.reason === undefined ? {} : { reason: report.reason }),
+    detail: report.preview,
+    at: new Date().toISOString(),
+  };
+}
+
+function skippedReport(c: GoldenCase, reason: string): CaseReport {
+  return {
+    id: c.id,
+    capability: c.capability,
+    category: c.category,
+    grade: c.grade,
+    passed: false,
+    status: "infra",
+    elapsedMs: 0,
+    checks: [],
+    preview: `not run: ${reason}`,
+    reason,
+  };
+}
+
+function configError(message: string): number {
+  console.error(message);
+  return 2;
+}
+
+async function main(): Promise<number> {
+  const argv = process.argv.slice(2);
+  const parsed = parseRunnerArgs(argv, {
+    dataset: join(import.meta.dir, "golden-v1.jsonl"),
+    delayMs: 1000,
+    timeoutMs: 120000,
+  });
+  if (!parsed.ok) return configError(parsed.error);
+  const opts = parsed.value;
+
+  let env: Record<string, string>;
+  try {
+    env = loadEnvMap(opts.envFile);
+  } catch (error) {
+    return configError(`Cannot read env file: ${error instanceof Error ? error.message : error}`);
+  }
+  const baseUrl = resolveBaseUrl(env);
+  if (baseUrl === undefined) return configError("EVAL_UPSTREAM_URL / PILOT_PUBLIC_URL is not a URL");
+
+  let all: GoldenCase[];
+  try {
+    all = readGolden(opts.dataset);
+  } catch (error) {
+    return configError(`Cannot read dataset ${opts.dataset}: ${error instanceof Error ? error.message : error}`);
+  }
+  const selected = selectCases(all, opts);
+  if (typeof selected === "string") return configError(selected);
+  const cases = selected;
+  if (cases.length === 0) return configError("No case matched the filters.");
+
+  const keys = parseClientKeys(env.EVAL_CLIENT_KEYS ?? env.PILOT_CLIENT_KEYS ?? "");
+  const missing = missingKeys(
+    cases.map((c) => ({ grade: c.grade, capability: c.capability })),
+    keys,
+  );
+  if (keys.size === 0) {
+    return configError("Set PILOT_CLIENT_KEYS / EVAL_CLIENT_KEYS or pass --env-file <path>.");
+  }
+  if (missing.length > 0) {
+    return configError(`Missing upstream key(s): ${missing.join(", ")}`);
+  }
+
+  const runner = opts.smoke ? "smoke" : "golden";
+  const outDir = opts.outDir ?? defaultRunDir(join(import.meta.dir, "runs"), runner, new Date());
+  createRunDir(outDir);
+  const startedAt = new Date().toISOString();
+  const startedMs = Date.now();
+  const deadline = opts.smoke ? startedMs + SMOKE_DEADLINE_MS : undefined;
+  const ctx: Context = {
+    baseUrl,
+    keys,
+    fetch: {
+      timeoutMs: opts.timeoutMs,
+      ...(deadline === undefined ? {} : { deadline }),
+    },
+  };
+
+  console.log(
+    `Running ${cases.length} golden case(s) serially against ${baseUrl}${opts.smoke ? " (smoke)" : ""}...\n`,
+  );
   const reports: CaseReport[] = [];
+  const events: RunEvent[] = [];
+  const delayMs = opts.smoke ? 0 : opts.delayMs;
+  let timedOut = false;
+
+  const record = (report: CaseReport): void => {
+    reports.push(report);
+    const event = eventFor(runner, report);
+    events.push(event);
+    appendRunEvent(outDir, event);
+  };
+
   for (let i = 0; i < cases.length; i += 1) {
     const c = cases[i];
     if (c === undefined) continue;
-    const report =
-      c.capability === "ask"
-        ? await runAsk(baseUrl, keys, c)
-        : c.capability === "learn"
-          ? await runLearn(baseUrl, keys, c)
-          : await runPractice(baseUrl, keys, c);
-    reports.push(report);
+    if (deadline !== undefined && Date.now() >= deadline) {
+      timedOut = true;
+      for (const skipped of cases.slice(i)) {
+        record(skippedReport(skipped, "smoke deadline exceeded"));
+      }
+      break;
+    }
+
+    let report: CaseReport;
+    try {
+      report =
+        c.capability === "ask"
+          ? await runAsk(ctx, c)
+          : c.capability === "learn"
+            ? await runLearn(ctx, c)
+            : await runPractice(ctx, c);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      report = {
+        id: c.id,
+        capability: c.capability,
+        category: c.category,
+        grade: c.grade,
+        passed: false,
+        status: "fail",
+        elapsedMs: 0,
+        checks: [{ name: "internal_error", passed: false, detail }],
+        preview: `internal error: ${detail}`,
+        reason: "internal_error",
+      };
+    }
+    record(report);
     const failed = report.checks
-      .filter((x) => !x.passed)
-      .map((x) => `${x.name}(${x.detail})`)
+      .filter((check) => !check.passed)
+      .map((check) => `${check.name}(${check.detail})`)
       .join(", ");
     console.log(
-      `[${i + 1}/${cases.length}] ${report.passed ? "PASS" : "FAIL"} ${report.id} (${(report.elapsedMs / 1000).toFixed(1)}s)${failed ? ` -> ${failed}` : ""}`,
+      `[${i + 1}/${cases.length}] ${statusLabel(report.status)} ${report.id} (${(report.elapsedMs / 1000).toFixed(1)}s)${failed ? ` -> ${failed}` : ""}`,
     );
-    if (i + 1 < cases.length && opts.delayMs > 0) {
-      await Bun.sleep(opts.delayMs);
+    if (deadline !== undefined && Date.now() >= deadline) {
+      timedOut = true;
+      for (const skipped of cases.slice(i + 1)) {
+        record(skippedReport(skipped, "smoke deadline exceeded"));
+      }
+      break;
+    }
+    if (i + 1 < cases.length && delayMs > 0) {
+      await Bun.sleep(delayMs);
     }
   }
 
-  mkdirSync(opts.outDir, { recursive: true });
+  const endedAt = new Date().toISOString();
+  const manifest = makeManifest({
+    runner,
+    gitCommit: gitCommit(join(import.meta.dir, "..")),
+    startedAt,
+    endedAt,
+    args: argv,
+    engineHost: engineHostOf(baseUrl),
+    events,
+    ...(deadline === undefined ? {} : { deadlineMs: SMOKE_DEADLINE_MS }),
+    ...(timedOut ? { timedOut } : {}),
+  });
+  writeManifest(outDir, manifest);
   const md = renderMarkdown(reports);
-  writeFileSync(join(opts.outDir, "report.json"), JSON.stringify(reports, null, 2));
-  writeFileSync(join(opts.outDir, "report.md"), md);
+  writeReportFiles(outDir, reports, md);
   console.log(`\n${md}`);
-  console.log(`Saved reports to ${opts.outDir}`);
+  console.log(`Saved run to ${outDir}`);
+
+  const statuses = reports.map((report) => report.status);
+  if (timedOut) {
+    console.error(`Smoke deadline of ${SMOKE_DEADLINE_MS / 1000}s exceeded.`);
+    return 1;
+  }
+  return runExitCode(statuses);
 }
 
-await main();
+if (import.meta.main) {
+  process.exit(await main());
+}
