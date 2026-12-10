@@ -9,7 +9,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultRunDir } from "./run-store";
-import { type ClaimedRun, type FinishBody, finishBody, parseClaim, runnerArgs } from "./worker-core";
+import {
+  type ClaimedRun,
+  commitFrom,
+  type FinishBody,
+  finishBody,
+  parseClaim,
+  runnerArgs,
+} from "./worker-core";
 
 const POLL_MS = 5000;
 const REPORT_ATTEMPTS = 5;
@@ -83,14 +90,21 @@ function readJson(path: string): unknown {
 
 async function execute(opts: Options, run: ClaimedRun): Promise<FinishBody> {
   const outDir = defaultRunDir(join(import.meta.dir, "runs"), `${run.kind}-ui`, new Date());
-  const commit = opts.commitFile === undefined ? "" : (readText(opts.commitFile) ?? "").trim();
+  const commit = opts.commitFile === undefined ? "" : commitFrom(readText(opts.commitFile) ?? "");
   // The token stays out of the runner's environment: it only needs the engine's env file.
   const { BELAJAR_EVAL_WORKER_TOKEN: _token, ...env } = process.env;
-  const proc = Bun.spawn(
-    ["bun", join(import.meta.dir, "run.ts"), ...runnerArgs(run.kind, opts.envFile, outDir)],
-    { stdout: "inherit", stderr: "inherit", env: { ...env, EVAL_GIT_COMMIT: commit } },
-  );
-  const exitCode = await proc.exited;
+  let exitCode: number | null;
+  try {
+    // The bun running this worker, not a `bun` on PATH: a service manager's PATH may lack it.
+    const proc = Bun.spawn(
+      [process.execPath, join(import.meta.dir, "run.ts"), ...runnerArgs(run.kind, opts.envFile, outDir)],
+      { stdout: "inherit", stderr: "inherit", env: { ...env, EVAL_GIT_COMMIT: commit } },
+    );
+    exitCode = await proc.exited;
+  } catch (error) {
+    console.error(`[worker] runner did not start: ${String(error)}`);
+    return finishBody(undefined, undefined, null, "runner_spawn_failed");
+  }
   return finishBody(readJson(join(outDir, "manifest.json")), readJson(join(outDir, "report.json")), exitCode);
 }
 

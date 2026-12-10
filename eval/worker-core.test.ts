@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { finishBody, parseClaim, runnerArgs } from "./worker-core";
+import { commitFrom, finishBody, parseClaim, runnerArgs } from "./worker-core";
+
+test("commitFrom takes the first hash of a deploy note", () => {
+  expect(commitFrom("server+web: 47f5b3e feat/engine-phase0; engine: b6da5ef\n")).toBe("47f5b3e");
+  expect(commitFrom("no hash here")).toBe("");
+});
 
 describe("parseClaim", () => {
   test("accepts a smoke or golden run", () => {
@@ -49,6 +54,7 @@ describe("finishBody", () => {
     expect(finishBody(undefined, undefined, 2).error).toBe("runner_config_error");
     expect(finishBody(undefined, undefined, 137).error).toBe("runner_exit_137");
     expect(finishBody(undefined, undefined, null).succeeded).toBe(false);
+    expect(finishBody(undefined, undefined, null, "runner_spawn_failed").error).toBe("runner_spawn_failed");
   });
 
   test("long text is cut to the server's limits", () => {

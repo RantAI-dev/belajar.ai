@@ -41,6 +41,11 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+/** The first commit hash in a deploy note such as "server+web: 47f5b3e feat/x"; "" when none. */
+export function commitFrom(note: string): string {
+  return note.match(/\b[0-9a-f]{7,40}\b/)?.[0] ?? "";
+}
+
 export function parseClaim(body: unknown): ClaimedRun | undefined {
   const rec = asRecord(body);
   if (rec === undefined || typeof rec.id !== "string") return undefined;
@@ -92,7 +97,12 @@ function toCase(value: unknown): WorkerCase | undefined {
  * What to report from the runner's output. A run that wrote its report succeeded, even when cases
  * failed; a run that wrote none failed, and `error` names the exit code, never the runner's text.
  */
-export function finishBody(manifest: unknown, report: unknown, exitCode: number | null): FinishBody {
+export function finishBody(
+  manifest: unknown,
+  report: unknown,
+  exitCode: number | null,
+  failure?: string,
+): FinishBody {
   const m = asRecord(manifest);
   if (m === undefined || !Array.isArray(report)) {
     return {
@@ -100,7 +110,8 @@ export function finishBody(manifest: unknown, report: unknown, exitCode: number 
       gitCommit: null,
       engineHost: null,
       timedOut: false,
-      error: exitCode === 2 ? "runner_config_error" : `runner_exit_${exitCode ?? "signal"}`,
+      error:
+        failure ?? (exitCode === 2 ? "runner_config_error" : `runner_exit_${exitCode ?? "signal"}`),
       cases: [],
     };
   }

@@ -43,6 +43,7 @@ export const runErrorText = (error: string | null | undefined): string | null =>
   if (error === "worker_lost") return "Worker berhenti di tengah jalan.";
   if (error === "not_picked_up") return "Tidak ada worker yang mengambil run ini.";
   if (error === "runner_config_error") return "Konfigurasi runner salah (env file atau kunci).";
+  if (error === "runner_spawn_failed") return "Runner tidak bisa dijalankan di mesin worker.";
   return `Runner berhenti (${error}).`;
 };
 
