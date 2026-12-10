@@ -16,6 +16,8 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::keys::{Capability, Grant};
+
 #[derive(Clone)]
 pub struct Config {
     /// Where this service listens, e.g. `127.0.0.1:18095`.
@@ -34,7 +36,7 @@ pub struct Config {
     /// base's own rerank order is used.
     pub rerank_url: Option<String>,
     /// Bearer keys belajar-server sends, each tied to a grade: `7.ask=<key>,7.learn=<key>,...`.
-    pub client_keys: HashMap<String, u8>,
+    pub client_keys: HashMap<String, Grant>,
     /// Postgres that holds tenants and API keys. `None` keeps the engine environment-key only.
     pub database_url: Option<String>,
     /// Server-to-server bearer key for `/admin/v1`. `None` leaves those routes unmounted.
@@ -90,9 +92,9 @@ fn optional(name: &'static str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
-/// `7.ask=k1, 7.learn=k2` -> {k1: 7, k2: 7}. The assistant part is not needed here: every
-/// assistant of a grade reads the same books.
-pub fn parse_client_keys(raw: &str) -> Result<HashMap<String, u8>, String> {
+/// `7.ask=k1, 10.practice=k2` -> {k1: grade 7 ask, k2: grade 10 practice}. The assistant part is
+/// the key's capability: an ask key cannot generate practice sets.
+pub fn parse_client_keys(raw: &str) -> Result<HashMap<String, Grant>, String> {
     let mut keys = HashMap::new();
     for (index, entry) in raw.split(',').enumerate() {
         let entry = entry.trim();
@@ -102,18 +104,22 @@ pub fn parse_client_keys(raw: &str) -> Result<HashMap<String, u8>, String> {
         let (left, key) = entry
             .split_once('=')
             .ok_or_else(|| format!("entry {index} has no '='"))?;
-        let grade = left
+        let (grade, assistant) = left
             .trim()
-            .split('.')
-            .next()
-            .and_then(|g| g.parse::<u8>().ok())
+            .split_once('.')
+            .ok_or_else(|| format!("entry {index} is not <grade>.<assistant>=<key>"))?;
+        let grade = grade
+            .parse::<u8>()
+            .ok()
             .filter(|g| (1..=12).contains(g))
             .ok_or_else(|| format!("entry {index} does not start with a grade 1-12"))?;
+        let capability = Capability::parse(assistant.trim())
+            .ok_or_else(|| format!("entry {index} names no assistant: ask, learn or practice"))?;
         let key = key.trim();
         if key.is_empty() {
             return Err(format!("entry {index} has an empty key"));
         }
-        keys.insert(key.to_owned(), grade);
+        keys.insert(key.to_owned(), Grant { grade, capability });
     }
     if keys.is_empty() {
         return Err("no keys".into());
@@ -209,11 +215,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keys_map_to_their_grade() {
+    fn keys_map_to_their_grade_and_assistant() {
         let keys = parse_client_keys("7.ask=a7, 7.learn = l7 ,10.practice=p10").unwrap();
-        assert_eq!(keys.get("a7"), Some(&7));
-        assert_eq!(keys.get("l7"), Some(&7));
-        assert_eq!(keys.get("p10"), Some(&10));
+        let grant = |grade, capability| Some(Grant { grade, capability });
+        assert_eq!(keys.get("a7").copied(), grant(7, Capability::Ask));
+        assert_eq!(keys.get("l7").copied(), grant(7, Capability::Learn));
+        assert_eq!(keys.get("p10").copied(), grant(10, Capability::Practice));
     }
 
     #[test]
@@ -223,6 +230,8 @@ mod tests {
         assert!(parse_client_keys("13.ask=x").is_err());
         assert!(parse_client_keys("x.ask=y").is_err());
         assert!(parse_client_keys("7.ask=").is_err());
+        assert!(parse_client_keys("7=x").is_err());
+        assert!(parse_client_keys("7.admin=x").is_err());
     }
 
     #[test]
@@ -243,7 +252,13 @@ mod tests {
             llm_url: "http://127.0.0.1:2".into(),
             llm_model: "base".into(),
             rerank_url: None,
-            client_keys: HashMap::from([("client-secret".to_owned(), 7)]),
+            client_keys: HashMap::from([(
+                "client-secret".to_owned(),
+                Grant {
+                    grade: 7,
+                    capability: Capability::Ask,
+                },
+            )]),
             database_url: Some("postgres://user:db-password@127.0.0.1/db".into()),
             admin_key: Some("admin-secret-admin-secret-0001".into()),
             url_secret: "signing-secret-signing-secret-01".into(),

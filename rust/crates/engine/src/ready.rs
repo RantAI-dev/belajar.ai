@@ -15,7 +15,7 @@ use crate::AppState;
 const CHECK_TIMEOUT: Duration = Duration::from_secs(3);
 
 pub(crate) async fn ready(State(state): State<AppState>) -> Response {
-    let (kb, llm, rerank) = tokio::join!(
+    let (kb, llm, rerank, db) = tokio::join!(
         state.kb.healthy(CHECK_TIMEOUT),
         state.llm.healthy(CHECK_TIMEOUT),
         async {
@@ -24,14 +24,20 @@ pub(crate) async fn ready(State(state): State<AppState>) -> Response {
                 None => None,
             }
         },
+        async {
+            match &state.keys {
+                Some(store) => Some(store.healthy(CHECK_TIMEOUT).await),
+                None => None,
+            }
+        },
     );
-    let (status, body) = readiness(kb, llm, rerank);
+    let (status, body) = readiness(kb, llm, rerank, db);
     (status, Json(body)).into_response()
 }
 
-/// `{"ready":...,"checks":{"kb":"ok","llm":"ok",...}}`; the reranker appears only when configured.
-/// Names and states only: a URL or a key never reaches the body.
-fn readiness(kb: bool, llm: bool, rerank: Option<bool>) -> (StatusCode, Value) {
+/// `{"ready":...,"checks":{"kb":"ok","llm":"ok",...}}`; the reranker and the key database appear
+/// only when configured. Names and states only: a URL or a key never reaches the body.
+fn readiness(kb: bool, llm: bool, rerank: Option<bool>, db: Option<bool>) -> (StatusCode, Value) {
     let state = |up: bool| json!(if up { "ok" } else { "down" });
     let mut checks = Map::new();
     checks.insert("kb".into(), state(kb));
@@ -39,7 +45,11 @@ fn readiness(kb: bool, llm: bool, rerank: Option<bool>) -> (StatusCode, Value) {
     if let Some(rerank) = rerank {
         checks.insert("rerank".into(), state(rerank));
     }
-    let ready = kb && llm && rerank.unwrap_or(true);
+    if let Some(db) = db {
+        checks.insert("db".into(), state(db));
+    }
+    // A down key database still lets environment keys through, but stored keys fail: not ready.
+    let ready = kb && llm && rerank.unwrap_or(true) && db.unwrap_or(true);
     let status = if ready {
         StatusCode::OK
     } else {
@@ -57,7 +67,7 @@ mod tests {
 
     #[test]
     fn the_body_names_each_dependency_and_never_a_url() {
-        let (status, body) = readiness(true, true, Some(false));
+        let (status, body) = readiness(true, true, Some(false), None);
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(body["ready"], json!(false));
         assert_eq!(body["checks"]["kb"], json!("ok"));
@@ -65,10 +75,17 @@ mod tests {
         assert_eq!(body["checks"]["rerank"], json!("down"));
         assert!(!body.to_string().contains("http"));
 
-        let (status, body) = readiness(true, true, None);
+        let (status, body) = readiness(true, true, None, None);
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["ready"], json!(true));
         assert!(body["checks"].get("rerank").is_none());
+        assert!(body["checks"].get("db").is_none());
+
+        let (status, body) = readiness(true, true, None, Some(false));
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["checks"]["db"], json!("down"));
+        let (status, _) = readiness(true, true, None, Some(true));
+        assert_eq!(status, StatusCode::OK);
     }
 
     #[tokio::test]

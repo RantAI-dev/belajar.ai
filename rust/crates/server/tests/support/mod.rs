@@ -85,6 +85,15 @@ impl TestApp {
         Self::build(pool, config, Arc::new(UpstreamStub), Arc::new(SystemClock))
     }
 
+    /// The same, serving the built web app from `web_dir`.
+    pub async fn with_web_dir(pool: sqlx::PgPool, web_dir: std::path::PathBuf) -> TestApp {
+        let config = Config {
+            web_dir,
+            ..test_config()
+        };
+        Self::build(pool, config, Arc::new(UpstreamStub), Arc::new(SystemClock))
+    }
+
     /// The same with a chosen upstream and clock.
     pub async fn with_parts(
         pool: sqlx::PgPool,

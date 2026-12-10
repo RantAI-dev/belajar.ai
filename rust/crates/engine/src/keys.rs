@@ -51,6 +51,34 @@ impl Capability {
     }
 }
 
+/// What a presented key allows: one grade's books, through one assistant. Environment keys and
+/// stored keys both resolve to this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Grant {
+    pub grade: u8,
+    pub capability: Capability,
+}
+
+/// The kind of call a route serves, so a key is held to the assistant it was issued for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Use {
+    /// `/api/v1/chat/completions`: the ask and learn assistants.
+    Chat,
+    /// `/api/v1/practice/*`: the practice assistant.
+    Practice,
+}
+
+impl Capability {
+    /// Whether this key may make calls of `kind`. The subject and chapter lists are open to any
+    /// key: every assistant needs them to show its books.
+    pub const fn allows(self, kind: Use) -> bool {
+        match kind {
+            Use::Chat => matches!(self, Self::Ask | Self::Learn),
+            Use::Practice => matches!(self, Self::Practice),
+        }
+    }
+}
+
 impl fmt::Display for Capability {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
@@ -163,6 +191,16 @@ mod tests {
             "a".repeat(SECRET_LEN - 1) + "+"
         )));
         assert!(is_well_formed(&format!("bek_{}", "a".repeat(SECRET_LEN))));
+    }
+
+    #[test]
+    fn a_key_may_use_only_its_own_assistant() {
+        assert!(Capability::Ask.allows(Use::Chat));
+        assert!(Capability::Learn.allows(Use::Chat));
+        assert!(!Capability::Practice.allows(Use::Chat));
+        assert!(Capability::Practice.allows(Use::Practice));
+        assert!(!Capability::Ask.allows(Use::Practice));
+        assert!(!Capability::Learn.allows(Use::Practice));
     }
 
     #[test]

@@ -42,6 +42,7 @@ use crate::catalog::Catalog;
 use crate::config::Config;
 use crate::kb::{Chunk, Kb};
 use crate::key_store::KeyStore;
+use crate::keys::{Grant, Use};
 use crate::llm::Llm;
 use crate::rag::Retrieval;
 use crate::rerank::Reranker;
@@ -260,12 +261,22 @@ fn kb_scores(chunks: &[Chunk]) -> Result<Vec<f64>, String> {
 }
 
 pub fn router(state: AppState) -> Router {
+    let chat = Router::new()
+        .route("/api/v1/chat/completions", post(chat::chat))
+        .route_layer(axum::middleware::from_fn(|request, next| {
+            require_use(Use::Chat, request, next)
+        }));
+    let practice = Router::new()
+        .route("/api/v1/practice/generate", post(practice::generate))
+        .route("/api/v1/practice/grade", post(practice::grade))
+        .route_layer(axum::middleware::from_fn(|request, next| {
+            require_use(Use::Practice, request, next)
+        }));
     let api = Router::new()
         .route("/api/v1/mapel", get(mapel))
         .route("/api/v1/mapel/chapters", get(chapters::list))
-        .route("/api/v1/chat/completions", post(chat::chat))
-        .route("/api/v1/practice/generate", post(practice::generate))
-        .route("/api/v1/practice/grade", post(practice::grade))
+        .merge(chat)
+        .merge(practice)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_key,
@@ -339,15 +350,13 @@ pub(crate) fn bearer_key(headers: &axum::http::HeaderMap) -> Option<&str> {
 /// it never refuses an environment key.
 async fn require_key(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let presented = bearer_key(request.headers());
-    let mut grade = presented
-        .and_then(|key| state.config.client_keys.get(key).copied())
-        .map(Grade);
-    if grade.is_none()
+    let mut grant = presented.and_then(|key| state.config.client_keys.get(key).copied());
+    if grant.is_none()
         && let (Some(store), Some(key)) = (state.keys.as_ref(), presented)
         && keys::is_well_formed(key)
     {
         match store.resolve(key).await {
-            Ok(Some(resolved)) => grade = Some(Grade(resolved.grade)),
+            Ok(Some(stored)) => grant = Some(stored),
             Ok(None) => {}
             Err(error) => {
                 tracing::error!(
@@ -357,14 +366,32 @@ async fn require_key(State(state): State<AppState>, mut request: Request, next: 
             }
         }
     }
-    let Some(grade) = grade else {
+    let Some(grant) = grant else {
         return error_response(
             StatusCode::UNAUTHORIZED,
             "invalid api key",
             "invalid_api_key",
         );
     };
-    request.extensions_mut().insert(grade);
+    request.extensions_mut().insert(Grade(grant.grade));
+    request.extensions_mut().insert(grant);
+    next.run(request).await
+}
+
+/// Inside [`require_key`]: the key must have been issued for this kind of call. A valid key for
+/// another assistant is a 403, not a 401, so the caller knows the key itself is fine.
+async fn require_use(kind: Use, request: Request, next: Next) -> Response {
+    let allowed = request
+        .extensions()
+        .get::<Grant>()
+        .is_some_and(|grant| grant.capability.allows(kind));
+    if !allowed {
+        return error_response(
+            StatusCode::FORBIDDEN,
+            "this api key is not issued for this endpoint",
+            "capability_not_allowed",
+        );
+    }
     next.run(request).await
 }
 

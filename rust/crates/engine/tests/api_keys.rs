@@ -12,8 +12,8 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use belajar_engine::config::Config;
-use belajar_engine::key_store::{KeyStore, Resolved};
-use belajar_engine::keys::{self, Capability};
+use belajar_engine::key_store::KeyStore;
+use belajar_engine::keys::{self, Capability, Grant};
 use belajar_engine::{App, AppState, router};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -35,6 +35,8 @@ impl Reply {
     }
 }
 
+/// Environment keys as `(key, grade)`, each an ask key: these tests are about authentication, and
+/// [`a_key_is_held_to_its_own_assistant`] covers the capabilities.
 fn config(client_keys: &[(&str, u8)], admin_key: Option<&str>) -> Config {
     Config {
         addr: "127.0.0.1:0".into(),
@@ -46,7 +48,13 @@ fn config(client_keys: &[(&str, u8)], admin_key: Option<&str>) -> Config {
         rerank_url: None,
         client_keys: client_keys
             .iter()
-            .map(|(key, grade)| ((*key).to_owned(), *grade))
+            .map(|(key, grade)| {
+                let grant = Grant {
+                    grade: *grade,
+                    capability: Capability::Ask,
+                };
+                ((*key).to_owned(), grant)
+            })
             .collect::<HashMap<_, _>>(),
         database_url: None,
         admin_key: admin_key.map(str::to_owned),
@@ -172,7 +180,7 @@ async fn a_stored_key_authenticates_with_its_grade_and_capability(pool: PgPool) 
             .resolve(&plaintext)
             .await
             .unwrap(),
-        Some(Resolved {
+        Some(Grant {
             grade: 7,
             capability: Capability::Learn,
         })
@@ -537,4 +545,55 @@ async fn last_used_at_is_written_after_a_key_is_used(pool: PgPool) {
         last_used.as_str().is_some_and(|at| at.ends_with('Z')),
         "lastUsedAt is written in the background: {last_used}"
     );
+}
+
+/// Whether `key` gets past authentication and capability on `path`. What the handler answers
+/// after that (its dependencies are not running here) does not matter.
+async fn passes_the_gate(app: &AppState, key: &str, path: &str) -> bool {
+    let reply = send(app, request(Method::POST, path, Some(key), Some(json!({})))).await;
+    assert_ne!(
+        reply.status,
+        StatusCode::UNAUTHORIZED,
+        "{path}: the key itself is valid"
+    );
+    if reply.status == StatusCode::FORBIDDEN {
+        assert_eq!(reply.body["error"]["code"], "capability_not_allowed");
+        return false;
+    }
+    true
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_key_is_held_to_its_own_assistant(pool: PgPool) {
+    let app = app_with_store(pool, &[], Some(ADMIN), TEST_TTL);
+    create_tenant(&app, "sekolah-a").await;
+    let ask = plaintext_of(&create_key(&app, "sekolah-a", 7, "ask").await);
+    let learn = plaintext_of(&create_key(&app, "sekolah-a", 7, "learn").await);
+    let practice = plaintext_of(&create_key(&app, "sekolah-a", 7, "practice").await);
+    const CHAT: &str = "/api/v1/chat/completions";
+    const GENERATE: &str = "/api/v1/practice/generate";
+    const GRADE: &str = "/api/v1/practice/grade";
+
+    assert!(passes_the_gate(&app, &ask, CHAT).await);
+    assert!(passes_the_gate(&app, &learn, CHAT).await);
+    assert!(!passes_the_gate(&app, &practice, CHAT).await);
+    for path in [GENERATE, GRADE] {
+        assert!(passes_the_gate(&app, &practice, path).await);
+        assert!(!passes_the_gate(&app, &ask, path).await);
+        assert!(!passes_the_gate(&app, &learn, path).await);
+    }
+    // Every assistant lists the books it works from.
+    for key in [&ask, &learn, &practice] {
+        assert!(key_is_accepted(&app, key).await);
+    }
+
+    // An environment key carries its assistant too: `7.practice=...` cannot chat.
+    let mut config = config(&[], None);
+    config.client_keys = belajar_engine::config::parse_client_keys("7.practice=env-p, 7.ask=env-a")
+        .expect("valid keys");
+    let env_app: AppState = Arc::new(App::new(config).expect("the engine builds"));
+    assert!(!passes_the_gate(&env_app, "env-p", CHAT).await);
+    assert!(passes_the_gate(&env_app, "env-p", GENERATE).await);
+    assert!(passes_the_gate(&env_app, "env-a", CHAT).await);
+    assert!(!passes_the_gate(&env_app, "env-a", GRADE).await);
 }

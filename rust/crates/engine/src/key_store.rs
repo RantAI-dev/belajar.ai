@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::keys::{self, Capability};
+use crate::keys::{self, Capability, Grant};
 
 /// How long a resolved key is trusted without asking the database again. A revoke done by another
 /// instance of the engine lands within this window; a revoke on this instance clears the entry.
@@ -62,13 +62,6 @@ pub struct Tenant {
     pub created_at: DateTime<Utc>,
 }
 
-/// What a request's key allows. The grade flows to the handlers like an environment key's does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Resolved {
-    pub grade: u8,
-    pub capability: Capability,
-}
-
 /// A newly issued key: the record, and the one moment the plaintext exists outside the caller.
 pub struct IssuedKey {
     pub record: StoredKey,
@@ -78,7 +71,7 @@ pub struct IssuedKey {
 #[derive(Debug, Clone)]
 struct Cached {
     id: Uuid,
-    resolved: Resolved,
+    resolved: Grant,
     at: Instant,
 }
 
@@ -159,6 +152,12 @@ impl KeyStore {
         Ok(Self::from_pool(pool))
     }
 
+    /// Whether the database answers a trivial query within `timeout`, for `/health/ready`.
+    pub async fn healthy(&self, timeout: Duration) -> bool {
+        let ping = sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&self.pool);
+        matches!(tokio::time::timeout(timeout, ping).await, Ok(Ok(1)))
+    }
+
     /// Wraps a pool someone else owns (a `#[sqlx::test]` database).
     #[must_use]
     pub fn from_pool(pool: PgPool) -> Self {
@@ -189,7 +188,7 @@ impl KeyStore {
     /// A key, or `None` when it is unknown or revoked. Neither is cached beyond the current
     /// request, so a newly created key works at once. An error means the database could not be
     /// asked; the caller refuses the key and logs it.
-    pub async fn resolve(&self, plaintext: &str) -> Result<Option<Resolved>, String> {
+    pub async fn resolve(&self, plaintext: &str) -> Result<Option<Grant>, String> {
         let hash = keys::hash_key(plaintext);
         if let Some(cached) = self.cached(&hash).await {
             self.note_use(cached.id);
@@ -218,7 +217,7 @@ impl KeyStore {
             );
             return Ok(None);
         };
-        let resolved = Resolved {
+        let resolved = Grant {
             grade: stored.grade,
             capability: stored.capability,
         };
