@@ -752,6 +752,7 @@ export interface components {
       action: string;
       /** Format: uuid */
       actorId?: string | null;
+      actorUsername?: string | null;
       /** Format: date-time */
       createdAt: string;
       detail: Record<string, never>;
@@ -760,6 +761,7 @@ export interface components {
       requestId?: string | null;
       /** Format: uuid */
       targetUserId?: string | null;
+      targetUsername?: string | null;
     };
     AuditListDto: {
       data: components["schemas"]["AuditEntryDto"][];

@@ -2876,6 +2876,9 @@
             "type": ["string", "null"],
             "format": "uuid"
           },
+          "actorUsername": {
+            "type": ["string", "null"]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2893,6 +2896,9 @@
           "targetUserId": {
             "type": ["string", "null"],
             "format": "uuid"
+          },
+          "targetUsername": {
+            "type": ["string", "null"]
           }
         }
       },

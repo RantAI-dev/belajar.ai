@@ -626,6 +626,19 @@ async fn every_admin_change_writes_an_audit_row_without_codes_or_passwords(pool:
     assert!(!audit.body["data"].as_array().unwrap().is_empty());
     assert!(audit.body["data"][0].get("createdAt").is_some());
     assert!(audit.body["data"][0].get("requestId").is_some());
+    // Each row names its people, so the page shows "@owner", not an id.
+    let entries = audit.body["data"].as_array().unwrap();
+    let created = entries
+        .iter()
+        .find(|row| row["action"] == "user.created")
+        .unwrap();
+    assert_eq!(created["actorUsername"], "owner");
+    assert_eq!(created["targetUsername"], "budi");
+    let setup = entries
+        .iter()
+        .find(|row| row["action"] == "setup.completed")
+        .unwrap();
+    assert!(setup["actorUsername"].is_null());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -3,7 +3,7 @@ import { generalMessage, passwordChangeMessage, profileMessage } from "../../con
 import { err, ok } from "../../contracts/result";
 import { AkunScreen } from "../../features/akun";
 import { useHeaderStats } from "../headerStats";
-import { useAuth } from "../session";
+import { isAdmin, useAuth } from "../session";
 import { useTheme } from "../theme";
 
 export function AkunRoute() {
@@ -15,6 +15,7 @@ export function AkunRoute() {
   if (student === null) return null;
   return (
     <AkunScreen
+      {...(isAdmin(student) ? { adminHref: "/admin" } : {})}
       view={{
         nickname: student.nickname,
         username: student.username,

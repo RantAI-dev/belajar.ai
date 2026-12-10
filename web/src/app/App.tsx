@@ -4,6 +4,7 @@ import { LinkProvider } from "../ui";
 import { HomeProvider } from "./home";
 import { RequireSession } from "./RequireSession";
 import { RouterLink } from "./RouterLink";
+import { ActivateRoute, SetupRoute } from "./routes/AccountRoutes";
 import { AkunRoute } from "./routes/AkunRoute";
 import { LoginRoute, RegisterRoute } from "./routes/AuthRoutes";
 import { BelajarHomeRoute, ChapterMapRoute, ChapterSessionRoute } from "./routes/BelajarRoutes";
@@ -19,6 +20,8 @@ import { ThemeProvider } from "./theme";
 
 // The brand style sheet: lazy, so it never weighs on the first load.
 const DesainRoute = lazy(() => import("./routes/DesainRoute"));
+// The admin pages: lazy, so a student never downloads them.
+const AdminRoutes = lazy(() => import("./routes/AdminRoutes"));
 
 export function App() {
   return (
@@ -40,6 +43,16 @@ export function App() {
                   <Route path="/masuk" element={<LoginRoute />} />
                   <Route path="/daftar" element={<RegisterRoute />} />
                   <Route path="/daftar/google" element={<GoogleSignupRoute />} />
+                  <Route path="/aktifkan" element={<ActivateRoute />} />
+                  <Route path="/setup" element={<SetupRoute />} />
+                  <Route
+                    path="/admin/*"
+                    element={
+                      <Suspense>
+                        <AdminRoutes />
+                      </Suspense>
+                    }
+                  />
                   <Route element={<Shell />}>
                     <Route index element={<BerandaRoute />} />
                     <Route path="tanya" element={<TanyaRoute />} />

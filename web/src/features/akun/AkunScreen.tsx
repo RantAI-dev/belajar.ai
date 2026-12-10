@@ -1,7 +1,16 @@
 import { type FormEvent, useState } from "react";
 import type { FormMessage } from "../../contracts/messages";
 import type { Result } from "../../contracts/result";
-import { Avatar, Button, Card, FormAlert, StarCount, StreakBadge, TextField } from "../../ui";
+import {
+  Avatar,
+  Button,
+  ButtonLink,
+  Card,
+  FormAlert,
+  StarCount,
+  StreakBadge,
+  TextField,
+} from "../../ui";
 import { type Grade, GradePicker, gradeLabel, PASSWORD_MIN } from "../auth";
 import { ThemeSetting, type ThemeSettingProps } from "./ThemeSetting";
 import type { AkunView } from "./types";
@@ -15,6 +24,8 @@ export type AkunScreenProps = {
   readonly onChangePassword: (change: { current: string; next: string }) => Promise<AkunOutcome>;
   readonly onLogout: () => Promise<AkunOutcome>;
   readonly onThemeChange: ThemeSettingProps["onChange"];
+  /** Admins and superadmins get a way into the admin pages; nobody else sees it. */
+  readonly adminHref?: string;
 };
 
 export const PROFILE_SAVED = "Tersimpan! Profilmu sudah diperbarui.";
@@ -33,6 +44,7 @@ export function AkunScreen({
   onChangePassword,
   onLogout,
   onThemeChange,
+  adminHref,
 }: AkunScreenProps) {
   const [nickname, setNickname] = useState(view.nickname);
   const [grade, setGrade] = useState<Grade>(view.grade);
@@ -103,6 +115,26 @@ export function AkunScreen({
           <StarCount count={view.stars} />
         </div>
       </section>
+
+      {adminHref !== undefined && (
+        <Card
+          as="section"
+          aria-labelledby="admin-title"
+          className="flex flex-wrap items-center gap-4"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 id="admin-title" className="m-0 font-display text-[22px] font-semibold">
+              Halaman Admin
+            </h2>
+            <p className="m-0 text-[16px] font-semibold text-ink-muted">
+              Tambah dan kelola akun siswa, guru dan admin.
+            </p>
+          </div>
+          <ButtonLink href={adminHref} variant="secondary">
+            Buka halaman Admin
+          </ButtonLink>
+        </Card>
+      )}
 
       <Card
         as="form"

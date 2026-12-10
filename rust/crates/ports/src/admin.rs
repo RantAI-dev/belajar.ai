@@ -96,8 +96,11 @@ impl UserChanges {
 pub struct AuditEntry {
     pub id: Uuid,
     pub actor_id: Option<Uuid>,
+    /// The actor's username now, so a reader sees a name; `None` when nobody acted.
+    pub actor_username: Option<String>,
     pub action: String,
     pub target_user_id: Option<Uuid>,
+    pub target_username: Option<String>,
     pub detail: Value,
     pub request_id: Option<String>,
     pub created_at: DateTime<Utc>,

@@ -398,10 +398,14 @@ impl AdminStore for Db {
             None => (None, None),
         };
         let rows = sqlx::query(
-            "SELECT id, actor_id, action, target_user_id, detail, request_id, created_at \
-             FROM audit_log \
-             WHERE ($1::timestamptz IS NULL OR (created_at, id) < ($1, $2)) \
-             ORDER BY created_at DESC, id DESC LIMIT $3",
+            "SELECT a.id, a.actor_id, actor.username AS actor_username, a.action, \
+                    a.target_user_id, target.username AS target_username, a.detail, \
+                    a.request_id, a.created_at \
+             FROM audit_log a \
+             LEFT JOIN users actor ON actor.id = a.actor_id \
+             LEFT JOIN users target ON target.id = a.target_user_id \
+             WHERE ($1::timestamptz IS NULL OR (a.created_at, a.id) < ($1, $2)) \
+             ORDER BY a.created_at DESC, a.id DESC LIMIT $3",
         )
         .bind(cursor_at)
         .bind(cursor_id)
@@ -414,8 +418,10 @@ impl AdminStore for Db {
             entries.push(AuditEntry {
                 id: row.try_get("id").map_err(map_db_err)?,
                 actor_id: row.try_get("actor_id").map_err(map_db_err)?,
+                actor_username: row.try_get("actor_username").map_err(map_db_err)?,
                 action: row.try_get("action").map_err(map_db_err)?,
                 target_user_id: row.try_get("target_user_id").map_err(map_db_err)?,
+                target_username: row.try_get("target_username").map_err(map_db_err)?,
                 detail: row.try_get("detail").map_err(map_db_err)?,
                 request_id: row.try_get("request_id").map_err(map_db_err)?,
                 created_at: row.try_get("created_at").map_err(map_db_err)?,

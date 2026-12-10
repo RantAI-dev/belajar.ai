@@ -25,6 +25,9 @@
   --color-google-blue: #4285f4;
   --color-google-yellow: #fbbc05;
   --color-google-green: #34a853;
+  /* A printed slip is ink on paper whatever the screen theme: the same in both themes. */
+  --color-print-ink: #141f45;
+  --color-print-paper: #ffffff;
   --color-ink: #141f45;
   --color-ink-muted: #3c4a70;
   --color-ink-faint: #535f80;

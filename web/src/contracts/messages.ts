@@ -123,3 +123,32 @@ export const profileMessage = (problem: ApiProblem): FormMessage => formMessage(
 
 export const passwordChangeMessage = (problem: ApiProblem): FormMessage =>
   formMessage(problem, { permission_denied: MESSAGES.wrongCurrentPassword });
+
+/** A wrong, used or expired code, or a username without one, all read the same: no enumeration. */
+export const ACTIVATE_FAILED =
+  "Kode atau nama pengguna tidak cocok, atau kodenya sudah kedaluwarsa. Minta kode baru ke guru atau admin.";
+
+export const activateMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, { unauthenticated: ACTIVATE_FAILED });
+
+export const setupMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    unauthenticated: "Token setup tidak cocok. Salin lagi dari log server, tanpa spasi tambahan.",
+    not_found: "Aplikasi ini sudah disiapkan. Masuk dengan akun superadmin.",
+    conflict: "Nama pengguna atau email ini sudah dipakai.",
+  });
+
+/** Creating an account from the admin pages. */
+export const adminCreateMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Nama pengguna atau email ini sudah dipakai akun lain.",
+    permission_denied: "Peran ini hanya bisa dibuat oleh superadmin.",
+  });
+
+/** Changing an account, or handing out a code, from the admin pages. */
+export const adminChangeMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Harus selalu ada minimal satu superadmin aktif.",
+    permission_denied: "Kamu tidak punya izin untuk mengubah akun ini.",
+    not_found: "Akun ini sudah tidak ada. Muat ulang daftarnya.",
+  });

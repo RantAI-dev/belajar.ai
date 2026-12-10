@@ -89,8 +89,10 @@ pub struct IssuedCodeDto {
 pub struct AuditEntryDto {
     pub id: Uuid,
     pub actor_id: Option<Uuid>,
+    pub actor_username: Option<String>,
     pub action: String,
     pub target_user_id: Option<Uuid>,
+    pub target_username: Option<String>,
     #[schema(value_type = Object)]
     pub detail: serde_json::Value,
     pub request_id: Option<String>,
@@ -104,8 +106,10 @@ impl From<AuditEntry> for AuditEntryDto {
         Self {
             id: entry.id,
             actor_id: entry.actor_id,
+            actor_username: entry.actor_username,
             action: entry.action,
             target_user_id: entry.target_user_id,
+            target_username: entry.target_username,
             detail: entry.detail,
             request_id: entry.request_id,
             created_at: entry.created_at,
