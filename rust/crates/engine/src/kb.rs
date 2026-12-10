@@ -54,6 +54,21 @@ impl Chunk {
 pub struct Retrieval {
     #[serde(default)]
     pub rerank_score: Option<f64>,
+    /// How the chunk was found: `dense`/`sparse` are search hits (reranked); `page` and
+    /// `neighbour` are context pulled in around a hit and never carry a rerank score.
+    #[serde(default)]
+    pub arms: Vec<String>,
+}
+
+impl Retrieval {
+    /// Context added around a hit rather than found by the search itself.
+    pub fn is_expansion_only(&self) -> bool {
+        !self.arms.is_empty()
+            && self
+                .arms
+                .iter()
+                .all(|arm| arm == "page" || arm == "neighbour")
+    }
 }
 
 #[derive(Serialize)]

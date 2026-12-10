@@ -222,20 +222,30 @@ fn figure_canonical(document_id: &str, asset_key: &str) -> String {
     format!("figures\n{document_id}\n{asset_key}")
 }
 
-/// The knowledge base's rerank scores, only when it gave a finite one for every chunk.
+/// The knowledge base's rerank scores. Every search hit must carry a finite one; context the
+/// knowledge base adds around a hit (`page`, `neighbour`) is never reranked, so it ranks lowest
+/// instead of failing the whole search. No scored hit at all means its reranker is down.
 fn kb_scores(chunks: &[Chunk]) -> Result<Vec<f64>, String> {
-    chunks
+    let mut scored_hits = 0usize;
+    let scores = chunks
         .iter()
         .map(|c| {
-            c.retrieval
-                .as_ref()
-                .and_then(|r| r.rerank_score)
-                .filter(|score| score.is_finite())
+            let retrieval = c.retrieval.as_ref()?;
+            match retrieval.rerank_score.filter(|score| score.is_finite()) {
+                Some(score) => {
+                    scored_hits += 1;
+                    Some(score)
+                }
+                None if retrieval.is_expansion_only() => Some(f64::NEG_INFINITY),
+                None => None,
+            }
         })
         .collect::<Option<Vec<f64>>>()
-        .ok_or_else(|| {
-            "the knowledge base returned no relevance score for every passage".to_owned()
-        })
+        .ok_or_else(|| "the knowledge base returned a search hit without a relevance score")?;
+    if scored_hits == 0 && !chunks.is_empty() {
+        return Err("the knowledge base scored none of its search hits".to_owned());
+    }
+    Ok(scores)
 }
 
 pub fn router(state: AppState) -> Router {
@@ -450,11 +460,45 @@ mod tests {
             page: Some(1),
             retrieval: score.map(|rerank_score| KbRetrieval {
                 rerank_score: Some(rerank_score),
+                arms: vec!["dense".into()],
             }),
             chunk_type: None,
             asset_key: None,
             contextual_prefix: None,
         }
+    }
+
+    fn chunk_found_by(arms: &[&str], score: Option<f64>) -> Chunk {
+        Chunk {
+            retrieval: Some(KbRetrieval {
+                rerank_score: score,
+                arms: arms.iter().map(|arm| (*arm).to_owned()).collect(),
+            }),
+            ..chunk_with_score(None)
+        }
+    }
+
+    #[tokio::test]
+    async fn context_around_a_hit_ranks_lowest_and_an_unscored_hit_is_an_error() {
+        let state = test_support::app();
+        // What the knowledge base returns: reranked hits plus unscored page/neighbour context.
+        let normal = vec![
+            chunk_found_by(&["dense", "page"], Some(0.6)),
+            chunk_found_by(&["page"], None),
+            chunk_found_by(&["neighbour"], None),
+        ];
+        assert_eq!(
+            state.scores("q", &normal).await.unwrap(),
+            vec![0.6, f64::NEG_INFINITY, f64::NEG_INFINITY]
+        );
+        // Its reranker is down: hits come back without scores.
+        let hit_unscored = vec![
+            chunk_found_by(&["dense"], Some(0.6)),
+            chunk_found_by(&["sparse"], None),
+        ];
+        assert!(state.scores("q", &hit_unscored).await.is_err());
+        let only_context = vec![chunk_found_by(&["page"], None)];
+        assert!(state.scores("q", &only_context).await.is_err());
     }
 
     #[tokio::test]
