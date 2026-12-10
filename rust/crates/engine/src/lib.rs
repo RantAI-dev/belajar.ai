@@ -3,11 +3,14 @@
 //! upstream learning API (see `belajar-upstream`'s `wire` module and `belajar-fake-upstream`), so
 //! belajar-server needs no change to use it: point `BELAJAR_UPSTREAM_URL` here.
 
+mod admin;
 pub mod catalog;
 mod chapters;
 mod chat;
 pub mod config;
 pub mod kb;
+pub mod key_store;
+pub mod keys;
 pub mod llm;
 mod pages;
 mod practice;
@@ -38,6 +41,7 @@ use tokio::sync::{RwLock, mpsc};
 use crate::catalog::Catalog;
 use crate::config::Config;
 use crate::kb::{Chunk, Kb};
+use crate::key_store::KeyStore;
 use crate::llm::Llm;
 use crate::rag::Retrieval;
 use crate::rerank::Reranker;
@@ -47,6 +51,8 @@ pub struct App {
     pub kb: Kb,
     pub llm: Llm,
     pub reranker: Option<Reranker>,
+    /// Present only when `PILOT_DATABASE_URL` is set: tenants and API keys managed at runtime.
+    pub keys: Option<KeyStore>,
     pub catalog: RwLock<Catalog>,
     pub chapters_cache: RwLock<HashMap<(u8, String), Vec<chapters::ChapterOut>>>,
 }
@@ -58,7 +64,14 @@ pub type AppState = Arc<App>;
 pub(crate) struct Grade(pub u8);
 
 impl App {
+    /// The engine without a database: only `PILOT_CLIENT_KEYS` authenticate.
     pub fn new(config: Config) -> Result<Self, String> {
+        Self::with_keys(config, None)
+    }
+
+    /// The engine with, or without, the optional key store. `main` builds that store from
+    /// `PILOT_DATABASE_URL`; tests pass one over their own database.
+    pub fn with_keys(config: Config, keys: Option<KeyStore>) -> Result<Self, String> {
         let kb = Kb::new(
             &config.kb_url,
             &config.kb_key,
@@ -77,6 +90,7 @@ impl App {
             kb,
             llm,
             reranker,
+            keys,
             catalog: RwLock::new(Catalog::default()),
             chapters_cache: RwLock::new(HashMap::new()),
         })
@@ -267,7 +281,19 @@ pub fn router(state: AppState) -> Router {
         .route("/health/ready", get(ready::ready))
         .merge(api)
         .merge(files)
+        .merge(admin_router(&state))
         .with_state(state)
+}
+
+/// The admin API, or an empty router when `PILOT_ADMIN_KEY` is unset: with no secret to check,
+/// there is nothing to mount. A set secret without a database still mounts it, so a
+/// misconfiguration answers 503 instead of looking like a missing feature.
+fn admin_router(state: &AppState) -> Router<AppState> {
+    if state.config.admin_key.is_some() {
+        admin::router(state.clone())
+    } else {
+        Router::new()
+    }
 }
 
 /// Whether figures from the books take part in a retrieval.
@@ -298,13 +324,39 @@ async fn health() -> Json<serde_json::Value> {
     Json(json!({ "ok": true }))
 }
 
-async fn require_key(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
-    let grade = request
-        .headers()
+/// The bearer value of an `Authorization` header, trimmed; `None` when there is no usable one.
+pub(crate) fn bearer_key(headers: &axum::http::HeaderMap) -> Option<&str> {
+    headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
-        .and_then(|key| state.config.client_keys.get(key.trim()).copied());
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+}
+
+/// A request is accepted with an environment key first, as it always was, and then, when there is
+/// a database, with a stored key. An unreachable database refuses its keys and says so in the log;
+/// it never refuses an environment key.
+async fn require_key(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
+    let presented = bearer_key(request.headers());
+    let mut grade = presented
+        .and_then(|key| state.config.client_keys.get(key).copied())
+        .map(Grade);
+    if grade.is_none()
+        && let (Some(store), Some(key)) = (state.keys.as_ref(), presented)
+        && keys::is_well_formed(key)
+    {
+        match store.resolve(key).await {
+            Ok(Some(resolved)) => grade = Some(Grade(resolved.grade)),
+            Ok(None) => {}
+            Err(error) => {
+                tracing::error!(
+                    %error,
+                    "the api key database is unreachable; stored keys are refused"
+                );
+            }
+        }
+    }
     let Some(grade) = grade else {
         return error_response(
             StatusCode::UNAUTHORIZED,
@@ -312,7 +364,7 @@ async fn require_key(State(state): State<AppState>, mut request: Request, next: 
             "invalid_api_key",
         );
     };
-    request.extensions_mut().insert(Grade(grade));
+    request.extensions_mut().insert(grade);
     next.run(request).await
 }
 
@@ -429,6 +481,8 @@ pub(crate) mod test_support {
             llm_model: "base".into(),
             rerank_url: rerank_url.map(str::to_owned),
             client_keys: HashMap::new(),
+            database_url: None,
+            admin_key: None,
             url_secret: "test-secret-test-secret-test-secret".into(),
             cache_dir: std::path::PathBuf::from("/tmp/pilot-test-cache"),
             timeout: Duration::from_secs(5),

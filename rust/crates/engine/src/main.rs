@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use belajar_engine::config::Config;
+use belajar_engine::key_store::KeyStore;
 use belajar_engine::{App, router};
 
 #[tokio::main]
@@ -22,7 +23,28 @@ async fn main() {
         }
     };
     let addr = config.addr.clone();
-    let app = match App::new(config) {
+    // Without a database this is `None` and the engine runs on PILOT_CLIENT_KEYS alone. With one,
+    // a database that is down logs an error and refuses only the stored keys.
+    let keys = match config.database_url.as_deref() {
+        Some(url) => {
+            let store = match KeyStore::connect(url) {
+                Ok(store) => store,
+                Err(_) => {
+                    eprintln!("belajar-engine: PILOT_DATABASE_URL is not a valid Postgres URL");
+                    std::process::exit(2);
+                }
+            };
+            if let Err(error) = store.migrate().await {
+                tracing::error!(
+                    %error,
+                    "cannot apply the api key migrations; stored keys are refused"
+                );
+            }
+            Some(store)
+        }
+        None => None,
+    };
+    let app = match App::with_keys(config, keys) {
         Ok(app) => Arc::new(app),
         Err(error) => {
             eprintln!("belajar-engine: {error}");

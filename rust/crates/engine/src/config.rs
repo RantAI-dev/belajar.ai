@@ -1,5 +1,15 @@
 //! Configuration, all from the environment. No address, key or path is built in: this crate is
 //! public, the services it talks to are not.
+//!
+//! Two variables are optional: a deployment that keeps its keys in the environment leaves both
+//! unset and never touches a database.
+//!
+//! - `PILOT_DATABASE_URL` (optional): Postgres that holds tenants and API keys, so a superadmin can
+//!   manage keys without editing env files. Unset, only the `PILOT_CLIENT_KEYS` keys work and no
+//!   database is touched. Set, the engine applies its own migrations (`crates/engine/migrations`)
+//!   and accepts stored keys as well.
+//! - `PILOT_ADMIN_KEY` (optional, at least 32 bytes): the bearer key another service sends to
+//!   `/admin/v1` to create tenants and keys. Unset, those routes are not mounted.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -25,6 +35,10 @@ pub struct Config {
     pub rerank_url: Option<String>,
     /// Bearer keys belajar-server sends, each tied to a grade: `7.ask=<key>,7.learn=<key>,...`.
     pub client_keys: HashMap<String, u8>,
+    /// Postgres that holds tenants and API keys. `None` keeps the engine environment-key only.
+    pub database_url: Option<String>,
+    /// Server-to-server bearer key for `/admin/v1`. `None` leaves those routes unmounted.
+    pub admin_key: Option<String>,
     /// Signs the book and figure links, so only a learner holding one can fetch a file.
     pub url_secret: String,
     /// Where original books are cached after the first download.
@@ -48,6 +62,8 @@ impl fmt::Debug for Config {
                 "client_keys",
                 &format!("[{} redacted]", self.client_keys.len()),
             )
+            .field("database_url", &self.database_url.as_ref().map(|_| "[set]"))
+            .field("admin_key", &self.admin_key.as_ref().map(|_| "[redacted]"))
             .field("url_secret", &"[redacted]")
             .field("cache_dir", &self.cache_dir)
             .field("timeout", &self.timeout)
@@ -117,6 +133,18 @@ fn parse_url_secret(raw: &str) -> Result<String, ConfigError> {
     Ok(secret.to_owned())
 }
 
+/// `PILOT_ADMIN_KEY`: the same bar as the signing secret, since it mints every tenant's key.
+fn parse_admin_key(raw: &str) -> Result<String, ConfigError> {
+    let key = raw.trim();
+    if key.len() < 32 {
+        return Err(ConfigError::Invalid {
+            name: "PILOT_ADMIN_KEY",
+            reason: "it must be at least 32 bytes".into(),
+        });
+    }
+    Ok(key.to_owned())
+}
+
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         let key_file = required("PILOT_KB_KEY_FILE")?;
@@ -151,6 +179,9 @@ impl Config {
         let addr = optional("PILOT_ADDR").unwrap_or_else(|| "127.0.0.1:18095".into());
         let public_url = optional("PILOT_PUBLIC_URL").unwrap_or_else(|| format!("http://{addr}"));
         let url_secret = parse_url_secret(&required("PILOT_URL_SECRET")?)?;
+        let admin_key = optional("PILOT_ADMIN_KEY")
+            .map(|raw| parse_admin_key(&raw))
+            .transpose()?;
         Ok(Self {
             addr,
             public_url: public_url.trim_end_matches('/').to_owned(),
@@ -160,6 +191,8 @@ impl Config {
             llm_model: optional("PILOT_LLM_MODEL").unwrap_or_else(|| "base".into()),
             rerank_url: optional("PILOT_RERANK_URL").map(|u| u.trim_end_matches('/').to_owned()),
             client_keys,
+            database_url: optional("PILOT_DATABASE_URL"),
+            admin_key,
             url_secret,
             cache_dir: PathBuf::from(
                 optional("PILOT_CACHE_DIR").unwrap_or_else(|| "pilot-cache".into()),
@@ -211,6 +244,8 @@ mod tests {
             llm_model: "base".into(),
             rerank_url: None,
             client_keys: HashMap::from([("client-secret".to_owned(), 7)]),
+            database_url: Some("postgres://user:db-password@127.0.0.1/db".into()),
+            admin_key: Some("admin-secret-admin-secret-0001".into()),
             url_secret: "signing-secret-signing-secret-01".into(),
             cache_dir: PathBuf::from("/tmp/cache"),
             timeout: Duration::from_secs(5),
@@ -219,5 +254,15 @@ mod tests {
         assert!(!printed.contains("kb-secret"));
         assert!(!printed.contains("client-secret"));
         assert!(!printed.contains("signing-secret"));
+        assert!(!printed.contains("admin-secret"));
+        assert!(!printed.contains("db-password"));
+    }
+
+    #[test]
+    fn the_admin_key_must_be_at_least_32_bytes_and_may_be_absent() {
+        assert!(parse_admin_key("too-short").is_err());
+        assert!(parse_admin_key("").is_err());
+        let key = "0123456789abcdef0123456789abcdef";
+        assert_eq!(parse_admin_key(key).unwrap(), key);
     }
 }
