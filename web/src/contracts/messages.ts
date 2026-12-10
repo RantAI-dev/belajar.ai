@@ -145,6 +145,13 @@ export const adminCreateMessage = (problem: ApiProblem): FormMessage =>
     permission_denied: "Peran ini hanya bisa dibuat oleh superadmin.",
   });
 
+/** Creating an engine tenant or key from the access page. */
+export const accessMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Slug ini sudah dipakai tenant lain. Pilih slug lain.",
+    not_found: "Tenant ini tidak ditemukan di engine. Muat ulang halaman.",
+  });
+
 /** Changing an account, or handing out a code, from the admin pages. */
 export const adminChangeMessage = (problem: ApiProblem): FormMessage =>
   formMessage(problem, {

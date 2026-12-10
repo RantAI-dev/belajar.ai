@@ -1,6 +1,7 @@
 //! The admin surface: account management under `/v1/admin/users`, and the audit trail. Every route
 //! asks for `AdminActor` (or `SuperadminActor`) first, so the role check happens once per request.
 
+pub(crate) mod access;
 pub(crate) mod audit;
 pub(crate) mod dto;
 pub(crate) mod users;
@@ -16,4 +17,13 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/{id}", patch(users::patch))
         .route("/admin/users/{id}/codes", post(users::issue_code))
         .route("/admin/audit", get(audit::list))
+        .route(
+            "/admin/access/tenants",
+            get(access::list_tenants).post(access::create_tenant),
+        )
+        .route(
+            "/admin/access/keys",
+            get(access::list_keys).post(access::create_key),
+        )
+        .route("/admin/access/keys/{id}/revoke", post(access::revoke_key))
 }

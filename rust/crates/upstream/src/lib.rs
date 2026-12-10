@@ -12,10 +12,12 @@
 //! pre-signed) and refuses URLs outside the configured upstream.
 
 mod chapters;
+mod engine_admin;
 mod keys;
 mod streams;
 mod wire;
 
+pub use engine_admin::HttpEngineAdmin;
 pub use keys::{KeysError, UpstreamKeys};
 
 use std::time::Duration;

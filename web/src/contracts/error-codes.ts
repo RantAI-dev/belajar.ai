@@ -18,6 +18,7 @@ export const ERROR_CODES = {
   timeout: { status: 504, message: "The request took too long." },
   google_disabled: { status: 404, message: "Sign-in with Google is not set up on this server." },
   password_change_required: { status: 403, message: "The password must be changed before this can be used." },
+  engine_access_disabled: { status: 404, message: "Engine access is not set up on this server." },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

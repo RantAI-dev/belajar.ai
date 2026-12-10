@@ -7,6 +7,7 @@ use belajar_ports::accounts::AccountStore;
 use belajar_ports::admin::AdminStore;
 use belajar_ports::clock::Clock;
 use belajar_ports::conversations::ConversationStore;
+use belajar_ports::engine_admin::EngineAdmin;
 use belajar_ports::google::GoogleSignInStore;
 use belajar_ports::home::HomeStore;
 use belajar_ports::lessons::LessonStore;
@@ -27,6 +28,8 @@ pub struct Deps {
     pub db: Db,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
+    /// belajar-engine's admin API. `None` when no engine admin key is configured.
+    pub engine_admin: Option<Arc<dyn EngineAdmin>>,
 }
 
 #[derive(Clone)]
@@ -46,6 +49,7 @@ pub struct AppState {
     pub rewards: Arc<dyn RewardStore>,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
+    pub engine_admin: Option<Arc<dyn EngineAdmin>>,
     pub config: Config,
     pub limiter: Arc<LoginLimiter>,
 }
@@ -80,6 +84,7 @@ impl AppState {
             rewards: db,
             upstream: deps.upstream,
             clock: deps.clock.clone(),
+            engine_admin: deps.engine_admin,
             config,
             limiter: Arc::new(LoginLimiter::new(deps.clock)),
         }

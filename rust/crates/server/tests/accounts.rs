@@ -7,41 +7,11 @@
 mod support;
 
 use axum::http::StatusCode;
-use belajar_store_pg::Db;
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use support::{TestApp, TestResponse};
+use support::{TestApp, TestResponse, bootstrap_token, setup_body, setup_superadmin};
 
-const PASSWORD: &str = "rahasia-123";
-
-/// Runs the startup step the real binary runs, and returns the one-time token it would log.
-async fn bootstrap_token(pool: &PgPool) -> String {
-    let db = Db::from_pool(pool.clone());
-    belajar_server::bootstrap::ensure_bootstrap_token(&db)
-        .await
-        .expect("the token is written on a fresh database")
-        .expect("no superadmin exists yet")
-}
-
-fn setup_body(token: &str) -> Value {
-    json!({
-        "setupToken": token,
-        "username": "owner",
-        "email": "Owner@Example.com",
-        "nickname": "Pemilik",
-        "password": PASSWORD,
-    })
-}
-
-/// Creates the first superadmin and returns its session cookie and id.
-async fn setup_superadmin(app: &TestApp, pool: &PgPool) -> (String, String) {
-    let token = bootstrap_token(pool).await;
-    let res = app.post("/v1/setup", setup_body(&token), None).await;
-    assert_eq!(res.status, StatusCode::CREATED, "setup: {}", res.text);
-    let cookie = res.cookie().expect("setup signs the superadmin in");
-    let id = res.body["id"].as_str().unwrap().to_owned();
-    (cookie, id)
-}
+use support::PASSWORD;
 
 struct Created {
     id: String,

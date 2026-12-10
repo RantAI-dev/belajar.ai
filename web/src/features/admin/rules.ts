@@ -1,6 +1,7 @@
 // Who may do what on the admin pages, and how roles and states read. The server enforces every
 // rule (belajar-core `roles`); this copy only decides which controls to offer.
 import type { components } from "../../contracts/api.gen";
+import { CAPABILITY_LABEL, isCapability, keyPreview } from "./access";
 
 export type Role = components["schemas"]["RoleDto"];
 export type AccountStatus = components["schemas"]["AccountStatusDto"];
@@ -51,11 +52,17 @@ export const canChangeRoleOrStatus = (actor: Role, actorId: string, target: Admi
 
 export const canReadAudit = (actor: Role): boolean => actor === "superadmin";
 
+/** Engine tenants and keys open the engine to outside callers: superadmins only. */
+export const canManageAccess = (actor: Role): boolean => actor === "superadmin";
+
 const AUDIT_LABEL: Readonly<Record<string, string>> = {
   "setup.completed": "Setup awal selesai",
   "user.created": "Akun dibuat",
   "user.code_issued": "Kode dibuat",
   "user.updated": "Akun diubah",
+  "engine.tenant_created": "Tenant engine dibuat",
+  "engine.key_created": "Kunci API dibuat",
+  "engine.key_revoked": "Kunci API dicabut",
 };
 
 /** An audit action in words; an action this page does not know yet shows as the server names it. */
@@ -78,15 +85,41 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   status: "status",
 };
 
+const DETAIL_ORDER = [
+  "tenant",
+  "label",
+  "capability",
+  "grade",
+  "keyPrefix",
+  "role",
+  "status",
+  "purpose",
+  "fields",
+];
+
 /** A row's detail in words: `{ role: "admin", fields: ["role"] }` → `Peran: Admin`. */
 export const auditDetail = (detail: unknown): string => {
   if (typeof detail !== "object" || detail === null) return "";
   const parts: string[] = [];
-  for (const [key, value] of Object.entries(detail)) {
+  // The database stores detail keys sorted; read them in the order a person scans a change.
+  const rank = (key: string) => {
+    const i = DETAIL_ORDER.indexOf(key);
+    return i === -1 ? DETAIL_ORDER.length : i;
+  };
+  const entries = Object.entries(detail).sort(([a], [b]) => rank(a) - rank(b));
+  for (const [key, value] of entries) {
     if (key === "role" && typeof value === "string" && isRole(value)) {
       parts.push(`Peran: ${ROLE_LABEL[value]}`);
     } else if (key === "status" && typeof value === "string" && isStatus(value)) {
       parts.push(`Status: ${STATUS_LABEL[value]}`);
+    } else if (key === "capability" && typeof value === "string" && isCapability(value)) {
+      parts.push(`Asisten: ${CAPABILITY_LABEL[value]}`);
+    } else if (key === "keyPrefix" && typeof value === "string") {
+      parts.push(`Kunci: ${keyPreview(value)}`);
+    } else if (key === "grade" && typeof value === "number") {
+      parts.push(`Kelas ${value}`);
+    } else if ((key === "tenant" || key === "label") && typeof value === "string") {
+      parts.push(`${key === "tenant" ? "Tenant" : "Label"}: ${value}`);
     } else if (key === "purpose") {
       parts.push(value === "reset" ? "Kode atur ulang" : "Kode aktivasi");
     } else if (key === "fields" && Array.isArray(value)) {

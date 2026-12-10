@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod admin;
 pub mod clock;
 pub mod conversations;
+pub mod engine_admin;
 pub mod google;
 pub mod home;
 pub mod lessons;
@@ -24,6 +25,9 @@ pub use clock::{Clock, SystemClock};
 pub use conversations::{
     Conversation, ConversationMode, ConversationStore, Message, MessageRole, NewMessage, Page,
     PageCursor,
+};
+pub use engine_admin::{
+    EngineAdmin, EngineAdminError, EngineKey, IssuedEngineKey, KeyPage, NewEngineKey, Tenant,
 };
 pub use google::{GoogleAttempt, GoogleSignInStore, NewGoogleStudent, PendingGoogleSignup};
 pub use home::{ContinueItem, HomeData, HomeStore, MissionCounts, MissionKind};

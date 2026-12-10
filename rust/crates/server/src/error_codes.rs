@@ -20,6 +20,7 @@ pub enum ErrorCode {
     Timeout,
     GoogleDisabled,
     PasswordChangeRequired,
+    EngineAccessDisabled,
 }
 
 #[rustfmt::skip]
@@ -41,6 +42,7 @@ impl ErrorCode {
         ErrorCode::Timeout,
         ErrorCode::GoogleDisabled,
         ErrorCode::PasswordChangeRequired,
+        ErrorCode::EngineAccessDisabled,
     ];
 
     /// The string sent to clients.
@@ -62,6 +64,7 @@ impl ErrorCode {
             Self::Timeout => "timeout",
             Self::GoogleDisabled => "google_disabled",
             Self::PasswordChangeRequired => "password_change_required",
+            Self::EngineAccessDisabled => "engine_access_disabled",
         }
     }
 
@@ -85,6 +88,7 @@ impl ErrorCode {
             Self::Timeout => 504,
             Self::GoogleDisabled => 404,
             Self::PasswordChangeRequired => 403,
+            Self::EngineAccessDisabled => 404,
         }
     }
 
@@ -108,6 +112,7 @@ impl ErrorCode {
             Self::Timeout => "The request took too long.",
             Self::GoogleDisabled => "Sign-in with Google is not set up on this server.",
             Self::PasswordChangeRequired => "The password must be changed before this can be used.",
+            Self::EngineAccessDisabled => "Engine access is not set up on this server.",
         }
     }
 }

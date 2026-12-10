@@ -6,6 +6,11 @@ use utoipa::OpenApi;
 
 use crate::api_error::{ErrorBody, FieldError};
 use crate::routes::activation::{self, ActivateRequest};
+use crate::routes::admin::access::{
+    self as access_routes, CreateEngineKeyRequest, CreateTenantRequest, EngineCapabilityDto,
+    EngineKeyDto, EngineKeyListDto, IssuedEngineKeyDto, ListEngineKeysQuery, TenantDto,
+    TenantListDto,
+};
 use crate::routes::admin::audit as audit_routes;
 use crate::routes::admin::dto::{
     AdminUserDto, AdminUserListDto, AuditEntryDto, AuditListDto, CodePurposeDto, CreateUserRequest,
@@ -77,6 +82,11 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         admin_users::patch,
         admin_users::issue_code,
         audit_routes::list,
+        access_routes::list_tenants,
+        access_routes::create_tenant,
+        access_routes::list_keys,
+        access_routes::create_key,
+        access_routes::revoke_key,
         google_auth::google_status,
         google_auth::google_start,
         google_auth::google_callback,
@@ -137,6 +147,15 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
             ListAuditQuery,
             AuditEntryDto,
             AuditListDto,
+            TenantDto,
+            TenantListDto,
+            EngineKeyDto,
+            EngineKeyListDto,
+            IssuedEngineKeyDto,
+            EngineCapabilityDto,
+            CreateTenantRequest,
+            CreateEngineKeyRequest,
+            ListEngineKeysQuery,
             GoogleSignInDto,
             PendingGoogleSignupDto,
             CompleteGoogleSignupRequest,

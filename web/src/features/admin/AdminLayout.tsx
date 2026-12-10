@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { AppLink, ArrowLeftIcon, cx, LogoMark } from "../../ui";
 
-export type AdminTab = "pengguna" | "audit";
+export type AdminTab = "pengguna" | "audit" | "akses";
 
 export type AdminLayoutProps = {
   readonly current: AdminTab;
-  /** Only the tabs this account may open; Audit is for superadmins. */
+  /** Only the tabs this account may open; Audit and Akses are for superadmins. */
   readonly tabs: readonly {
     readonly key: AdminTab;
     readonly label: string;

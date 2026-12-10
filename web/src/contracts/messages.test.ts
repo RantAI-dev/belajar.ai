@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ACTIVATE_FAILED,
+  accessMessage,
   activateMessage,
   adminChangeMessage,
   adminCreateMessage,
@@ -122,5 +123,7 @@ describe("account and admin messages", () => {
     expect(adminCreateMessage(problem("permission_denied")).form).toContain("superadmin");
     expect(adminChangeMessage(problem("conflict")).form).toContain("minimal satu superadmin");
     expect(adminChangeMessage(problem("permission_denied")).form).toContain("izin");
+    expect(accessMessage(problem("conflict")).form).toContain("Slug");
+    expect(accessMessage(problem("not_found")).form).toContain("tidak ditemukan");
   });
 });

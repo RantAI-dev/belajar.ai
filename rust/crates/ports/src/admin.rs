@@ -147,6 +147,16 @@ pub trait AdminStore: Send + Sync {
         request_id: &str,
     ) -> Result<AdminUser, StoreError>;
 
+    /// One audit row for an action that changes no account here, such as an engine key issued
+    /// through the admin pages. `detail` must hold no secret.
+    async fn record_audit(
+        &self,
+        actor: Uuid,
+        action: &str,
+        detail: Value,
+        request_id: &str,
+    ) -> Result<(), StoreError>;
+
     /// Newest first, at most `limit` rows after `after`.
     async fn list_audit(
         &self,

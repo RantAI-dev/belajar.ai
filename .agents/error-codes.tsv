@@ -30,3 +30,4 @@ unavailable	503	The service is temporarily unavailable. Try again later.
 timeout	504	The request took too long.
 google_disabled	404	Sign-in with Google is not set up on this server.
 password_change_required	403	The password must be changed before this can be used.
+engine_access_disabled	404	Engine access is not set up on this server.

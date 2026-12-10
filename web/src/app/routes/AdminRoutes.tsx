@@ -1,13 +1,23 @@
 import { useCallback } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { api } from "../../contracts/client";
-import { adminChangeMessage, adminCreateMessage, generalMessage } from "../../contracts/messages";
+import {
+  accessMessage,
+  adminChangeMessage,
+  adminCreateMessage,
+  generalMessage,
+} from "../../contracts/messages";
+import type { ApiProblem } from "../../contracts/problem";
 import { err, ok } from "../../contracts/result";
 import {
+  type AccessProblem,
+  AccessScreen,
+  type AccessScreenProps,
   AdminLayout,
   type AdminTab,
   AuditScreen,
   type AuditScreenProps,
+  canManageAccess,
   canReadAudit,
   type NewAccount,
   ROLE_LABEL,
@@ -102,15 +112,65 @@ function AuditRoute() {
   return <AuditScreen load={load} />;
 }
 
+/** The engine-access switch being off is not a failure to retry: the page says how to turn it on. */
+const accessProblem = (problem: ApiProblem): AccessProblem =>
+  problem.code === "engine_access_disabled"
+    ? { kind: "off" }
+    : { kind: "failed", message: generalMessage(problem) };
+
+function AccessRoute() {
+  const loadTenants = useCallback<AccessScreenProps["loadTenants"]>(async () => {
+    const r = await api.get("/v1/admin/access/tenants");
+    return r.ok ? ok(r.value.data) : err(accessProblem(r.error));
+  }, []);
+  const loadKeys = useCallback<AccessScreenProps["loadKeys"]>(async (tenant, cursor) => {
+    const r = await api.get("/v1/admin/access/keys", {
+      query: { tenant: tenant ?? undefined, cursor: cursor ?? undefined },
+    });
+    return r.ok
+      ? ok({ data: r.value.data, nextCursor: r.value.nextCursor ?? null })
+      : err(accessProblem(r.error));
+  }, []);
+  const createTenant = useCallback<AccessScreenProps["createTenant"]>(async (tenant) => {
+    const r = await api.post("/v1/admin/access/tenants", tenant);
+    return r.ok ? ok(r.value) : err(accessMessage(r.error));
+  }, []);
+  const createKey = useCallback<AccessScreenProps["createKey"]>(async (key) => {
+    const r = await api.post("/v1/admin/access/keys", key);
+    return r.ok ? ok(r.value) : err(accessMessage(r.error));
+  }, []);
+  const revokeKey = useCallback<AccessScreenProps["revokeKey"]>(async (id) => {
+    const r = await api.post("/v1/admin/access/keys/{id}/revoke", undefined, {
+      pathParams: { id },
+    });
+    return r.ok ? ok(r.value) : err(generalMessage(r.error));
+  }, []);
+  return (
+    <AccessScreen
+      loadTenants={loadTenants}
+      loadKeys={loadKeys}
+      createTenant={createTenant}
+      createKey={createKey}
+      revokeKey={revokeKey}
+    />
+  );
+}
+
 /** `/admin/*`: admins and superadmins only; everyone else sees the ordinary "not found". */
 export default function AdminRoutes() {
   const { student } = useAuth();
   const { pathname } = useLocation();
   if (student === null || !isAdmin(student)) return <NotFound />;
   const audit = canReadAudit(student.role);
-  const current: AdminTab = pathname.startsWith("/admin/audit") ? "audit" : "pengguna";
+  const access = canManageAccess(student.role);
+  const current: AdminTab = pathname.startsWith("/admin/audit")
+    ? "audit"
+    : pathname.startsWith("/admin/akses")
+      ? "akses"
+      : "pengguna";
   const tabs = [
     { key: "pengguna" as const, label: "Pengguna", href: "/admin" },
+    ...(access ? [{ key: "akses" as const, label: "Akses", href: "/admin/akses" }] : []),
     ...(audit ? [{ key: "audit" as const, label: "Audit", href: "/admin/audit" }] : []),
   ];
   return (
@@ -124,6 +184,7 @@ export default function AdminRoutes() {
       <Routes>
         <Route index element={<UsersRoute actorId={student.id} actorRole={student.role} />} />
         <Route path="audit" element={audit ? <AuditRoute /> : <Navigate to="/admin" replace />} />
+        <Route path="akses" element={access ? <AccessRoute /> : <Navigate to="/admin" replace />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AdminLayout>

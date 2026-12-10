@@ -36,6 +36,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/access/keys": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_engine_keys"];
+    put?: never;
+    post: operations["admin_create_engine_key"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/access/keys/{id}/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["admin_revoke_engine_key"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/access/tenants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_engine_tenants"];
+    put?: never;
+    post: operations["admin_create_engine_tenant"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/admin/audit": {
     parameters: {
       query?: never;
@@ -880,9 +928,21 @@ export interface components {
       /** @description `null` for "all subjects". */
       subjectId?: string | null;
     };
+    CreateEngineKeyRequest: {
+      capability: components["schemas"]["EngineCapabilityDto"];
+      /** Format: int32 */
+      grade: number;
+      label: string;
+      tenantSlug: string;
+    };
     CreateLessonRequest: {
       chapterId: string;
       subjectId: string;
+    };
+    CreateTenantRequest: {
+      name: string;
+      /** @description Lowercase letters, digits and hyphens. */
+      slug: string;
     };
     CreateUserRequest: {
       email?: string | null;
@@ -917,6 +977,29 @@ export interface components {
     /** @description One piece of the answer as it streams in. */
     DeltaData: {
       text: string;
+    };
+    /** @enum {string} */
+    EngineCapabilityDto: "ask" | "learn" | "practice";
+    /** @description A key as listed: its first characters, never the secret. */
+    EngineKeyDto: {
+      capability: components["schemas"]["EngineCapabilityDto"];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int32 */
+      grade: number;
+      /** Format: uuid */
+      id: string;
+      keyPrefix: string;
+      label: string;
+      /** Format: date-time */
+      lastUsedAt?: string | null;
+      /** Format: date-time */
+      revokedAt?: string | null;
+      tenantSlug: string;
+    };
+    EngineKeyListDto: {
+      data: components["schemas"]["EngineKeyDto"][];
+      nextCursor?: string | null;
     };
     EquipAccessoryRequest: {
       accessory: string;
@@ -1009,6 +1092,11 @@ export interface components {
       expiresAt: string;
       purpose: components["schemas"]["CodePurposeDto"];
     };
+    /** @description The only response that carries a key's plaintext. */
+    IssuedEngineKeyDto: components["schemas"]["EngineKeyDto"] & {
+      /** @description `bek_...`: shown once, never stored by this server. */
+      key: string;
+    };
     /** @description One guided lesson, as every lesson response shows it. */
     LessonDto: {
       chapterId: string;
@@ -1031,6 +1119,11 @@ export interface components {
     ListAuditQuery: {
       cursor?: string | null;
       limit?: string | null;
+    };
+    ListEngineKeysQuery: {
+      cursor?: string | null;
+      limit?: string | null;
+      tenant?: string | null;
     };
     /** @description A list of users: `q` matches username, nickname or email; `cursor` is the previous `nextCursor`. */
     ListUsersQuery: {
@@ -1467,6 +1560,18 @@ export interface components {
     SubmitPracticeRequest: {
       answers: components["schemas"]["SubmitAnswerDto"][];
     };
+    TenantDto: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      name: string;
+      slug: string;
+    };
+    TenantListDto: {
+      data: components["schemas"]["TenantDto"][];
+      nextCursor?: string | null;
+    };
     /**
      * @description The colour theme the student chose: `system` follows the device's light/dark setting.
      * @enum {string}
@@ -1594,6 +1699,300 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Ready"];
+        };
+      };
+    };
+  };
+  admin_list_engine_keys: {
+    parameters: {
+      query?: {
+        /** @description Only this tenant's keys */
+        tenant?: string;
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EngineKeyListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_engine_key: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateEngineKeyRequest"];
+      };
+    };
+    responses: {
+      /** @description The key, with its plaintext shown this once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedEngineKeyDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description No such tenant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_revoke_engine_key: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The key's id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EngineKeyDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_engine_tenants: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantListDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description engine_access_disabled: no engine admin key on this server */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The engine or its key database is down */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_engine_tenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateTenantRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The slug is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
         };
       };
     };

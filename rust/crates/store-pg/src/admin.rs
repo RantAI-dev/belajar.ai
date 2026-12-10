@@ -119,7 +119,7 @@ async fn write_audit<'e, E>(
     executor: E,
     actor: Uuid,
     action: &str,
-    target: Uuid,
+    target: Option<Uuid>,
     detail: Value,
     request_id: &str,
 ) -> Result<(), StoreError>
@@ -231,7 +231,7 @@ impl AdminStore for Db {
             tx.as_mut(),
             actor,
             "user.created",
-            id,
+            Some(id),
             json!({ "role": new.role.as_str() }),
             request_id,
         )
@@ -280,7 +280,7 @@ impl AdminStore for Db {
             tx.as_mut(),
             actor,
             "user.code_issued",
-            target,
+            Some(target),
             json!({ "purpose": code.purpose.as_str() }),
             request_id,
         )
@@ -378,7 +378,7 @@ impl AdminStore for Db {
             tx.as_mut(),
             actor,
             "user.updated",
-            target,
+            Some(target),
             audit_detail(changes),
             request_id,
         )
@@ -386,6 +386,16 @@ impl AdminStore for Db {
         let updated = load_admin(&mut *tx, target).await?;
         tx.commit().await.map_err(internal)?;
         Ok(updated)
+    }
+
+    async fn record_audit(
+        &self,
+        actor: Uuid,
+        action: &str,
+        detail: Value,
+        request_id: &str,
+    ) -> Result<(), StoreError> {
+        write_audit(&self.pool, actor, action, None, detail, request_id).await
     }
 
     async fn list_audit(

@@ -61,7 +61,8 @@ export function AuditScreen({ load }: AuditScreenProps) {
       <div className="flex flex-col gap-1">
         <h1 className="m-0 font-display text-[30px] leading-tight font-semibold">Audit</h1>
         <p className="m-0 text-[16px] font-semibold text-ink-muted">
-          Setiap perubahan akun tercatat di sini. Kode dan kata sandi tidak pernah ikut tercatat.
+          Setiap perubahan akun dan akses engine tercatat di sini. Kode, kata sandi dan kunci API
+          tidak pernah ikut tercatat.
         </p>
       </div>
       <Card padded={false} className="overflow-hidden">

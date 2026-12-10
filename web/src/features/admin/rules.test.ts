@@ -7,6 +7,7 @@ import {
   auditPerson,
   canChangeRoleOrStatus,
   canManage,
+  canManageAccess,
   canReadAudit,
   formatWhen,
 } from "./rules";
@@ -45,6 +46,8 @@ describe("admin rules", () => {
   test("only a superadmin reads the audit", () => {
     expect(canReadAudit("superadmin")).toBe(true);
     expect(canReadAudit("admin")).toBe(false);
+    expect(canManageAccess("superadmin")).toBe(true);
+    expect(canManageAccess("admin")).toBe(false);
   });
 
   test("audit actions read in Indonesian; an unknown one stays as the server names it", () => {
@@ -63,6 +66,22 @@ describe("admin rules", () => {
     expect(auditDetail({ purpose: "reset" })).toBe("Kode atur ulang");
     expect(auditDetail({ other: 1 })).toBe("other: 1");
     expect(auditDetail(null)).toBe("");
+    expect(
+      auditDetail({
+        tenant: "sekolah-a",
+        label: "Kelas 7",
+        keyPrefix: "abcdefgh",
+        grade: 7,
+        capability: "practice",
+      }),
+    ).toBe(
+      "Tenant: sekolah-a · Label: Kelas 7 · Asisten: Latihan · Kelas 7 · Kunci: bek_abcdefgh…",
+    );
+    // Stored detail comes back with its keys sorted; the reading order does not depend on that.
+    expect(auditDetail({ capability: "ask", label: "x", tenant: "t" })).toBe(
+      "Tenant: t · Label: x · Asisten: Tanya",
+    );
+    expect(auditLabel("engine.key_revoked")).toBe("Kunci API dicabut");
   });
 
   test("times show in Jakarta", () => {
