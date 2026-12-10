@@ -20,6 +20,7 @@ pub(crate) mod subjects;
 pub(crate) mod tanya;
 pub(crate) mod tanya_messages;
 pub(crate) mod tanya_pages;
+pub(crate) mod teacher;
 
 use axum::Router;
 use axum::extract::Extension;
@@ -75,6 +76,7 @@ pub fn v1() -> Router<AppState> {
         .merge(setup::routes())
         .merge(admin::routes())
         .merge(eval_worker::routes())
+        .merge(teacher::routes())
         .merge(google_auth::routes())
         .merge(practice::routes())
         .merge(rewards::routes())

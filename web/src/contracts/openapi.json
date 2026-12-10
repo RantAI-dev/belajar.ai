@@ -1588,6 +1588,74 @@
         }
       }
     },
+    "/v1/classes/join": {
+      "post": {
+        "tags": ["class_student"],
+        "operationId": "join_class",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The caller is in the class (joining twice is fine)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinedClassDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only a student joins a class",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open class has this code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations": {
       "get": {
         "tags": ["tanya"],
@@ -2478,6 +2546,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/assignments": {
+      "get": {
+        "tags": ["class_student"],
+        "operationId": "my_assignments",
+        "responses": {
+          "200": {
+            "description": "Practice assigned to the caller's classes: open ones first, by due date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAssignmentListDto"
                 }
               }
             }
@@ -3450,6 +3546,752 @@
         }
       }
     },
+    "/v1/teacher/classes": {
+      "get": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_list_classes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Students have no classes to teach",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_create_class",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}": {
+      "get": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_get_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The class, its students with their progress, and its assignments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/assignments": {
+      "post": {
+        "tags": ["teacher_assignments"],
+        "operationId": "teacher_create_assignment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The subject list could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/assignments/{assignmentId}": {
+      "get": {
+        "tags": ["teacher_assignments"],
+        "operationId": "teacher_get_assignment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "description": "An assignment of the class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The assignment and every student's progress on it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/join-code": {
+      "post": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_replace_join_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The class with a new code; the old one stops working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/students": {
+      "post": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_add_class_student",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddClassStudentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "A new student account in the class, with its activation code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedClassStudentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The username is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/students/{studentId}": {
+      "delete": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_remove_class_student",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "studentId",
+            "in": "path",
+            "description": "A student of the class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The student left the class; the account stays"
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/students/{studentId}/code": {
+      "post": {
+        "tags": ["teacher_classes"],
+        "operationId": "teacher_issue_student_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "studentId",
+            "in": "path",
+            "description": "A student of the class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "An activation code for a pending account, or a reset code for an active one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedCodeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is not a student's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/subjects": {
+      "get": {
+        "tags": ["teacher_catalog"],
+        "operationId": "teacher_class_subjects",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subjects of the class's grade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/teacher/classes/{id}/subjects/{subjectId}/chapters": {
+      "get": {
+        "tags": ["teacher_catalog"],
+        "operationId": "teacher_class_chapters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The class",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "description": "One of our subject ids",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subject's chapters for the class's grade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChaptersDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/topic-mastery": {
       "get": {
         "tags": ["practice_views"],
@@ -3661,6 +4503,36 @@
           }
         }
       },
+      "AddClassStudentRequest": {
+        "type": "object",
+        "required": ["username", "nickname"],
+        "properties": {
+          "nickname": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AddedClassStudentDto": {
+        "type": "object",
+        "description": "A student account the teacher just made: the code is shown once, on the slip to hand over.",
+        "required": ["member", "code", "expiresAt"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "member": {
+            "$ref": "#/components/schemas/ClassMemberDto"
+          }
+        }
+      },
       "AdminUserDto": {
         "type": "object",
         "required": ["id", "username", "nickname", "grade", "role", "status", "createdAt"],
@@ -3709,6 +4581,131 @@
             "type": ["string", "null"]
           }
         }
+      },
+      "AssignmentDetailDto": {
+        "type": "object",
+        "required": ["assignment", "members"],
+        "properties": {
+          "assignment": {
+            "$ref": "#/components/schemas/AssignmentDto"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignmentMemberDto"
+            }
+          }
+        }
+      },
+      "AssignmentDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "classId",
+          "title",
+          "subjectId",
+          "topic",
+          "practiceType",
+          "totalQuestions",
+          "createdAt",
+          "doneCount"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": ["string", "null"]
+          },
+          "classId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "doneCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Members who submitted it (teacher views only; 0 for a student).",
+            "minimum": 0
+          },
+          "dueAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "practiceType": {
+            "type": "string",
+            "description": "`mcq_normal`, `mcq_multiple_correct`, `mcq_story` or `mcq_mixed`."
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "totalQuestions": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AssignmentMemberDto": {
+        "type": "object",
+        "required": ["studentId", "nickname", "username", "progress"],
+        "properties": {
+          "nickname": {
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/AssignmentProgressDto"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "AssignmentProgressDto": {
+        "type": "object",
+        "description": "Where one student is with one assignment. `correct`/`total`/`submittedAt` only when `done`.",
+        "required": ["state"],
+        "properties": {
+          "correct": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "minimum": 0
+          },
+          "practiceSetId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssignmentStateDto"
+          },
+          "submittedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "total": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AssignmentStateDto": {
+        "type": "string",
+        "enum": ["not_started", "started", "done"]
       },
       "AuditEntryDto": {
         "type": "object",
@@ -3910,6 +4907,126 @@
           }
         }
       },
+      "ClassDetailDto": {
+        "type": "object",
+        "required": ["class", "members", "assignments"],
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignmentDto"
+            }
+          },
+          "class": {
+            "$ref": "#/components/schemas/ClassDto"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassMemberDto"
+            }
+          }
+        }
+      },
+      "ClassDto": {
+        "type": "object",
+        "required": ["id", "name", "grade", "joinCode", "memberCount", "createdAt"],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "joinCode": {
+            "type": "string",
+            "description": "`XXXX-XXXX`: students type it under Akun → Gabung kelas."
+          },
+          "memberCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassListDto": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassDto"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "ClassMemberDto": {
+        "type": "object",
+        "required": [
+          "studentId",
+          "username",
+          "nickname",
+          "pending",
+          "joinedAt",
+          "practiceWeek",
+          "assignmentsDone"
+        ],
+        "properties": {
+          "assignmentsDone": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActiveAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "The account still waits for its activation code."
+          },
+          "practiceWeek": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Practice sets submitted in the last 7 days.",
+            "minimum": 0
+          },
+          "scoreMonth": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Percent correct in practice submitted in the last 30 days; `null` with none.",
+            "minimum": 0
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "CodePurposeDto": {
         "type": "string",
         "enum": ["activate", "reset"]
@@ -4052,6 +5169,52 @@
         "type": "string",
         "description": "`ask` is a Tanya conversation, `learn` a Belajar chapter session.",
         "enum": ["ask", "learn"]
+      },
+      "CreateAssignmentRequest": {
+        "type": "object",
+        "required": ["title", "subjectId", "topic", "practiceType", "totalQuestions"],
+        "properties": {
+          "chapterId": {
+            "type": ["string", "null"]
+          },
+          "dueAt": {
+            "type": ["string", "null"],
+            "description": "RFC 3339; `null` for no due date."
+          },
+          "practiceType": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "totalQuestions": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateClassRequest": {
+        "type": "object",
+        "required": ["name", "grade"],
+        "properties": {
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "CreateConversationRequest": {
         "type": "object",
@@ -4644,6 +5807,11 @@
         "type": "object",
         "required": ["subjectId", "topic", "practiceType", "totalQuestions"],
         "properties": {
+          "assignmentId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "A teacher's assignment this set answers. The assignment's subject, topic, chapter, type\nand count then replace the fields above, so a student cannot change what was assigned."
+          },
           "chapterId": {
             "type": ["string", "null"],
             "description": "Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval."
@@ -4794,6 +5962,35 @@
           }
         ],
         "description": "The only response that carries a key's plaintext."
+      },
+      "JoinClassRequest": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The class code, with or without its dash, in any case."
+          }
+        },
+        "additionalProperties": false
+      },
+      "JoinedClassDto": {
+        "type": "object",
+        "required": ["classId", "name", "grade"],
+        "properties": {
+          "classId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "LessonDto": {
         "type": "object",
@@ -5838,6 +7035,36 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "StudentAssignmentDto": {
+        "type": "object",
+        "required": ["assignment", "className", "progress"],
+        "properties": {
+          "assignment": {
+            "$ref": "#/components/schemas/AssignmentDto"
+          },
+          "className": {
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/AssignmentProgressDto"
+          }
+        }
+      },
+      "StudentAssignmentListDto": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentAssignmentDto"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
           }
         }
       },

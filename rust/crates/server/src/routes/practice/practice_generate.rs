@@ -45,6 +45,10 @@ pub struct GeneratePracticeRequest {
     pub practice_type: String,
     /// 5, 10 or 15.
     pub total_questions: u64,
+    /// A teacher's assignment this set answers. The assignment's subject, topic, chapter, type
+    /// and count then replace the fields above, so a student cannot change what was assigned.
+    #[serde(default)]
+    pub assignment_id: Option<Uuid>,
 }
 
 /// One `progress` event of the generation stream.
@@ -72,6 +76,7 @@ type SseBody = Sse<KeepAliveStream<futures::channel::mpsc::Receiver<Result<Event
 
 /// One `POST /v1/practice-sets` worth of validated fields, on their way into the stream task.
 struct Generation {
+    assignment_id: Option<Uuid>,
     subject_id: String,
     topic: String,
     practice_type: PracticeType,
@@ -98,6 +103,24 @@ pub(crate) async fn create_practice_set(
     student: CurrentStudent,
     ApiJson(req): ApiJson<GeneratePracticeRequest>,
 ) -> Response {
+    let req = match req.assignment_id {
+        None => req,
+        Some(assignment_id) => match state
+            .classes
+            .student_assignment(student.student_id, assignment_id)
+            .await
+        {
+            Ok(a) => GeneratePracticeRequest {
+                subject_id: a.subject_id,
+                topic: a.topic,
+                chapter_id: a.chapter_id,
+                practice_type: practice_dto::practice_type_name(a.practice_type).to_owned(),
+                total_questions: u64::from(a.total_questions),
+                assignment_id: Some(a.id),
+            },
+            Err(err) => return store_errors::into_response(err, &id.0),
+        },
+    };
     let mut errors = validate_generate_fields(&req);
     let account = match state.accounts.get_student(student.student_id).await {
         Ok(account) => account,
@@ -158,6 +181,7 @@ pub(crate) async fn create_practice_set(
         Err(err) => return upstream_errors::into_response(&err, &id.0),
     };
     let generation = Generation {
+        assignment_id: req.assignment_id,
         subject_id: subject.id,
         topic: req.topic.trim().to_owned(),
         practice_type,
@@ -202,6 +226,7 @@ fn sse_response(
                         total_questions: generation.total_questions,
                         practice: &set,
                         created_at: now,
+                        assignment_id: generation.assignment_id,
                     };
                     match store.create_set(student_id, &new_set).await {
                         Ok(row) => {

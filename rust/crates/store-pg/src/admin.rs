@@ -115,6 +115,59 @@ fn audit_detail(changes: &UserChanges) -> Value {
     Value::Object(detail)
 }
 
+/// A pending account with its profile, its `activate` code and the audit row, inside the caller's
+/// transaction: admin pages and a teacher's class both create accounts this one way.
+pub(crate) async fn insert_pending_user(
+    tx: &mut sqlx::Transaction<'_, Postgres>,
+    new: &NewUser<'_>,
+    code: &NewCode<'_>,
+    actor: Uuid,
+    request_id: &str,
+) -> Result<Uuid, StoreError> {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO users (id, username, password_hash, role, status, email) \
+             VALUES ($1, $2, NULL, $3, 'pending_setup', $4)",
+    )
+    .bind(id)
+    .bind(new.username)
+    .bind(new.role.as_str())
+    .bind(new.email)
+    .execute(tx.as_mut())
+    .await
+    .map_err(map_db_err)?;
+    sqlx::query("INSERT INTO student_profiles (student_id, grade, nickname) VALUES ($1, $2, $3)")
+        .bind(id)
+        .bind(i16::from(new.grade.get()))
+        .bind(new.nickname)
+        .execute(tx.as_mut())
+        .await
+        .map_err(map_db_err)?;
+    sqlx::query(
+        "INSERT INTO setup_codes (id, user_id, purpose, code_hash, expires_at, created_by) \
+             VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(id)
+    .bind(code.purpose.as_str())
+    .bind(code.code_hash)
+    .bind(code.expires_at)
+    .bind(code.created_by)
+    .execute(tx.as_mut())
+    .await
+    .map_err(map_db_err)?;
+    write_audit(
+        tx.as_mut(),
+        actor,
+        "user.created",
+        Some(id),
+        json!({ "role": new.role.as_str() }),
+        request_id,
+    )
+    .await?;
+    Ok(id)
+}
+
 pub(crate) async fn write_audit<'e, E>(
     executor: E,
     actor: Uuid,
@@ -193,49 +246,7 @@ impl AdminStore for Db {
         request_id: &str,
     ) -> Result<AdminUser, StoreError> {
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        let id = Uuid::now_v7();
-        sqlx::query(
-            "INSERT INTO users (id, username, password_hash, role, status, email) \
-             VALUES ($1, $2, NULL, $3, 'pending_setup', $4)",
-        )
-        .bind(id)
-        .bind(new.username)
-        .bind(new.role.as_str())
-        .bind(new.email)
-        .execute(tx.as_mut())
-        .await
-        .map_err(map_db_err)?;
-        sqlx::query(
-            "INSERT INTO student_profiles (student_id, grade, nickname) VALUES ($1, $2, $3)",
-        )
-        .bind(id)
-        .bind(i16::from(new.grade.get()))
-        .bind(new.nickname)
-        .execute(tx.as_mut())
-        .await
-        .map_err(map_db_err)?;
-        sqlx::query(
-            "INSERT INTO setup_codes (id, user_id, purpose, code_hash, expires_at, created_by) \
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(Uuid::now_v7())
-        .bind(id)
-        .bind(code.purpose.as_str())
-        .bind(code.code_hash)
-        .bind(code.expires_at)
-        .bind(code.created_by)
-        .execute(tx.as_mut())
-        .await
-        .map_err(map_db_err)?;
-        write_audit(
-            tx.as_mut(),
-            actor,
-            "user.created",
-            Some(id),
-            json!({ "role": new.role.as_str() }),
-            request_id,
-        )
-        .await?;
+        let id = insert_pending_user(&mut tx, new, code, actor, request_id).await?;
         let created = load_admin(&mut *tx, id).await?;
         tx.commit().await.map_err(internal)?;
         Ok(created)

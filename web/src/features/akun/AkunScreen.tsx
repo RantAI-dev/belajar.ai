@@ -12,6 +12,7 @@ import {
   TextField,
 } from "../../ui";
 import { type Grade, GradePicker, gradeLabel, PASSWORD_MIN } from "../auth";
+import { JoinClassCard, type JoinClassCardProps } from "./JoinClassCard";
 import { ThemeSetting, type ThemeSettingProps } from "./ThemeSetting";
 import type { AkunView } from "./types";
 
@@ -26,6 +27,10 @@ export type AkunScreenProps = {
   readonly onThemeChange: ThemeSettingProps["onChange"];
   /** Admins and superadmins get a way into the admin pages; nobody else sees it. */
   readonly adminHref?: string;
+  /** Teachers and up get a way into the teacher pages. */
+  readonly guruHref?: string;
+  /** Students join a class with its code; staff accounts do not see the card. */
+  readonly onJoinClass?: JoinClassCardProps["onJoin"];
 };
 
 export const PROFILE_SAVED = "Tersimpan! Profilmu sudah diperbarui.";
@@ -45,6 +50,8 @@ export function AkunScreen({
   onLogout,
   onThemeChange,
   adminHref,
+  guruHref,
+  onJoinClass,
 }: AkunScreenProps) {
   const [nickname, setNickname] = useState(view.nickname);
   const [grade, setGrade] = useState<Grade>(view.grade);
@@ -115,6 +122,28 @@ export function AkunScreen({
           <StarCount count={view.stars} />
         </div>
       </section>
+
+      {guruHref !== undefined && (
+        <Card
+          as="section"
+          aria-labelledby="guru-title"
+          className="flex flex-wrap items-center gap-4"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 id="guru-title" className="m-0 font-display text-[22px] font-semibold">
+              Area Guru
+            </h2>
+            <p className="m-0 text-[16px] font-semibold text-ink-muted">
+              Kelola kelas, pantau latihan siswa, dan beri tugas.
+            </p>
+          </div>
+          <ButtonLink href={guruHref} variant="secondary">
+            Buka Area Guru
+          </ButtonLink>
+        </Card>
+      )}
+
+      {onJoinClass !== undefined && <JoinClassCard onJoin={onJoinClass} />}
 
       {adminHref !== undefined && (
         <Card

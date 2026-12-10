@@ -14,6 +14,7 @@ import { LatihanSetupRoute, QuizRoute, ResultRoute } from "./routes/LatihanRoute
 import { NotFound } from "./routes/NotFound";
 import { ProgresRoute } from "./routes/ProgresRoute";
 import { TanyaRoute } from "./routes/TanyaRoute";
+import { TugasRoute } from "./routes/TugasRoute";
 import { Shell } from "./Shell";
 import { AuthProvider } from "./session";
 import { ThemeProvider } from "./theme";
@@ -22,6 +23,8 @@ import { ThemeProvider } from "./theme";
 const DesainRoute = lazy(() => import("./routes/DesainRoute"));
 // The admin pages: lazy, so a student never downloads them.
 const AdminRoutes = lazy(() => import("./routes/AdminRoutes"));
+// The teacher pages: lazy for the same reason.
+const GuruRoutes = lazy(() => import("./routes/GuruRoutes"));
 
 export function App() {
   return (
@@ -53,6 +56,14 @@ export function App() {
                       </Suspense>
                     }
                   />
+                  <Route
+                    path="/guru/*"
+                    element={
+                      <Suspense>
+                        <GuruRoutes />
+                      </Suspense>
+                    }
+                  />
                   <Route element={<Shell />}>
                     <Route index element={<BerandaRoute />} />
                     <Route path="tanya" element={<TanyaRoute />} />
@@ -61,6 +72,7 @@ export function App() {
                     <Route path="belajar/:subjectId" element={<ChapterMapRoute />} />
                     <Route path="belajar/:subjectId/:chapterId" element={<ChapterSessionRoute />} />
                     <Route path="latihan" element={<LatihanSetupRoute />} />
+                    <Route path="latihan/tugas/:assignmentId" element={<TugasRoute />} />
                     <Route path="latihan/:setId" element={<QuizRoute />} />
                     <Route path="latihan/:setId/hasil" element={<ResultRoute />} />
                     <Route path="progres" element={<ProgresRoute />} />

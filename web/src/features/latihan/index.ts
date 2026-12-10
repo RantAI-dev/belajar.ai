@@ -11,6 +11,7 @@ export {
   setFromDto,
   submissionOf,
 } from "./fromApi";
+export { GeneratingStage, type GeneratingStageProps } from "./GeneratingStage";
 export { AUTOSTART_PARAM, latihanHref, shouldAutostart } from "./href";
 export { LatihanSetupScreen, type LatihanSetupScreenProps } from "./LatihanSetupScreen";
 export { QuizScreen, type QuizScreenProps } from "./QuizScreen";

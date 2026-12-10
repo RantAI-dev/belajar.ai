@@ -36,6 +36,9 @@ export type Student = {
 export const isAdmin = (s: Student | null): boolean =>
   s !== null && (s.role === "admin" || s.role === "superadmin");
 
+/** Teachers, and the admins above them, see the button to the teacher pages. */
+export const isTeacher = (s: Student | null): boolean => s !== null && s.role !== "student";
+
 /** The server keeps grades in 1–12; anything else is a broken answer, not a student. */
 export const toStudent = (dto: StudentDto): Student | null =>
   isGrade(dto.grade) ? { ...dto, grade: dto.grade } : null;

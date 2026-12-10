@@ -7,6 +7,7 @@ export {
 export { AdminLayout, type AdminLayoutProps, type AdminTab } from "./AdminLayout";
 export { type AuditPage, AuditScreen, type AuditScreenProps } from "./AuditScreen";
 export type { Capability, EngineKey, IssuedEngineKey, Tenant } from "./access";
+export { CodeSlip, type CodeSlipProps } from "./CodeSlip";
 export type { NewAccount } from "./CreateUserPanel";
 export { EvalRunScreen, type EvalRunScreenProps } from "./EvalRunScreen";
 export { type EvalRunPage, EvalRunsScreen, type EvalRunsScreenProps } from "./EvalRunsScreen";

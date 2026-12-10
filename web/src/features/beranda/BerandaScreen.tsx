@@ -17,6 +17,8 @@ import {
 } from "../../ui";
 import { LESSON_STEPS } from "../belajar";
 import { MascotHero } from "./MascotHero";
+import { TaskStrip } from "./TaskStrip";
+import type { TaskItem } from "./tasks";
 import type { BerandaView, ContinueLesson } from "./types";
 
 const DAILY_SWEEP_STARS = 15;
@@ -34,6 +36,8 @@ export type BerandaScreenProps = {
   readonly asking?: boolean;
   /** Why the quick question could not be sent. */
   readonly askError?: string;
+  /** Open assignments from the student's teachers, soonest first. */
+  readonly tasks?: readonly TaskItem[];
 };
 
 function ContinueCard({ lesson }: { readonly lesson: ContinueLesson }) {
@@ -177,7 +181,13 @@ function ProgresStrip({ view }: { readonly view: BerandaView }) {
   );
 }
 
-export function BerandaScreen({ view, onAsk, asking = false, askError }: BerandaScreenProps) {
+export function BerandaScreen({
+  view,
+  onAsk,
+  asking = false,
+  askError,
+  tasks = [],
+}: BerandaScreenProps) {
   const [question, setQuestion] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -245,6 +255,8 @@ export function BerandaScreen({ view, onAsk, asking = false, askError }: Beranda
           )}
         </MascotHero>
       </section>
+
+      <TaskStrip tasks={tasks} />
 
       <div className="flex flex-wrap items-stretch gap-5">
         <div className="min-w-0 flex-1 basis-[340px]">

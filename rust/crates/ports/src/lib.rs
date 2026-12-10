@@ -4,6 +4,7 @@
 
 pub mod accounts;
 pub mod admin;
+pub mod classes;
 pub mod clock;
 pub mod conversations;
 pub mod engine_admin;
@@ -21,6 +22,10 @@ pub mod upstream;
 pub use accounts::{AccountStore, LoginRecord, SessionRecord, StudentAccount};
 pub use admin::{
     AdminStore, AdminUser, AuditEntry, CodePurpose, NewCode, NewUser, UserChanges, UserFilter,
+};
+pub use classes::{
+    Assignment, AssignmentMemberStatus, AssignmentProgress, Class, ClassMember, ClassStore,
+    NewAssignment, StudentAssignment,
 };
 pub use clock::{Clock, SystemClock};
 pub use conversations::{

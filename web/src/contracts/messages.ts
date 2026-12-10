@@ -169,3 +169,20 @@ export const adminChangeMessage = (problem: ApiProblem): FormMessage =>
     permission_denied: "Kamu tidak punya izin untuk mengubah akun ini.",
     not_found: "Akun ini sudah tidak ada. Muat ulang daftarnya.",
   });
+
+/** Adding a student, giving them a code, or making an assignment from the teacher pages. */
+export const teacherMessage = (problem: ApiProblem): FormMessage =>
+  formMessage(problem, {
+    conflict: "Nama pengguna ini sudah dipakai. Coba tambahkan angka atau inisial.",
+    permission_denied: "Akun ini bukan akun siswa, jadi kodenya hanya bisa dibuat admin.",
+    not_found: "Kelas atau siswa ini sudah tidak ada. Muat ulang halaman.",
+  });
+
+/** A student typing a class code under Akun. */
+export const joinClassMessage = (problem: ApiProblem): FormMessage =>
+  problem.code === "invalid_request"
+    ? { form: null, fields: { code: "Kode kelas terdiri dari 8 huruf dan angka, mis. AB12-CD34." } }
+    : formMessage(problem, {
+        not_found: "Kode kelas tidak dikenal. Cek lagi ke gurumu.",
+        permission_denied: "Hanya akun siswa yang bisa bergabung ke kelas.",
+      });

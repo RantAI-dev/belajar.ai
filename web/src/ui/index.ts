@@ -66,6 +66,7 @@ export { MermaidDiagram, RichText, type RichTextProps } from "./RichText";
 export { clampRating, type Rating, starsForScore } from "./rating";
 export { PagePreview, SourceChip } from "./Source";
 export { SourceDrawer, type SourceDrawerProps } from "./SourceDrawer";
+export { StaffLayout, type StaffLayoutProps } from "./StaffLayout";
 export { StarCount, StarRating } from "./Stars";
 export { ErrorState, LoadingState } from "./Status";
 export { Stepper } from "./Stepper";

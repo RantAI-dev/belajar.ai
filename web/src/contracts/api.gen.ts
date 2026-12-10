@@ -363,6 +363,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/classes/join": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["join_class"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/conversations": {
     parameters: {
       query?: never;
@@ -556,6 +572,22 @@ export interface paths {
     head?: never;
     /** Updates the nickname, the grade and/or the theme. `username` and friends are not editable here. */
     patch: operations["patch_me"];
+    trace?: never;
+  };
+  "/v1/me/assignments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["my_assignments"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/v1/messages/{messageId}/sources/{number}/figure": {
@@ -790,6 +822,166 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/teacher/classes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_list_classes"];
+    put?: never;
+    post: operations["teacher_create_class"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_get_class"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/assignments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_create_assignment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/assignments/{assignmentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_get_assignment"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/join-code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_replace_join_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/students": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_add_class_student"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/students/{studentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["teacher_remove_class_student"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/students/{studentId}/code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_issue_student_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/subjects": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_class_subjects"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/teacher/classes/{id}/subjects/{subjectId}/chapters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["teacher_class_chapters"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/topic-mastery": {
     parameters: {
       query?: never;
@@ -859,6 +1051,17 @@ export interface components {
       /** Format: date */
       startsOn: string;
     };
+    AddClassStudentRequest: {
+      nickname: string;
+      username: string;
+    };
+    /** @description A student account the teacher just made: the code is shown once, on the slip to hand over. */
+    AddedClassStudentDto: {
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+      member: components["schemas"]["ClassMemberDto"];
+    };
     AdminUserDto: {
       /** Format: date-time */
       createdAt: string;
@@ -876,6 +1079,54 @@ export interface components {
       data: components["schemas"]["AdminUserDto"][];
       nextCursor?: string | null;
     };
+    AssignmentDetailDto: {
+      assignment: components["schemas"]["AssignmentDto"];
+      members: components["schemas"]["AssignmentMemberDto"][];
+    };
+    AssignmentDto: {
+      chapterId?: string | null;
+      /** Format: uuid */
+      classId: string;
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: int32
+       * @description Members who submitted it (teacher views only; 0 for a student).
+       */
+      doneCount: number;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: uuid */
+      id: string;
+      /** @description `mcq_normal`, `mcq_multiple_correct`, `mcq_story` or `mcq_mixed`. */
+      practiceType: string;
+      subjectId: string;
+      title: string;
+      topic: string;
+      /** Format: int32 */
+      totalQuestions: number;
+    };
+    AssignmentMemberDto: {
+      nickname: string;
+      progress: components["schemas"]["AssignmentProgressDto"];
+      /** Format: uuid */
+      studentId: string;
+      username: string;
+    };
+    /** @description Where one student is with one assignment. `correct`/`total`/`submittedAt` only when `done`. */
+    AssignmentProgressDto: {
+      /** Format: int32 */
+      correct?: number | null;
+      /** Format: uuid */
+      practiceSetId?: string | null;
+      state: components["schemas"]["AssignmentStateDto"];
+      /** Format: date-time */
+      submittedAt?: string | null;
+      /** Format: int32 */
+      total?: number | null;
+    };
+    /** @enum {string} */
+    AssignmentStateDto: "not_started" | "started" | "done";
     AuditEntryDto: {
       action: string;
       /** Format: uuid */
@@ -954,6 +1205,52 @@ export interface components {
       id: string;
       kind: components["schemas"]["EvalKindDto"];
     };
+    ClassDetailDto: {
+      assignments: components["schemas"]["AssignmentDto"][];
+      class: components["schemas"]["ClassDto"];
+      members: components["schemas"]["ClassMemberDto"][];
+    };
+    ClassDto: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: int32 */
+      grade: number;
+      /** Format: uuid */
+      id: string;
+      /** @description `XXXX-XXXX`: students type it under Akun → Gabung kelas. */
+      joinCode: string;
+      /** Format: int32 */
+      memberCount: number;
+      name: string;
+    };
+    ClassListDto: {
+      data: components["schemas"]["ClassDto"][];
+      nextCursor?: string | null;
+    };
+    ClassMemberDto: {
+      /** Format: int32 */
+      assignmentsDone: number;
+      /** Format: date-time */
+      joinedAt: string;
+      /** Format: date-time */
+      lastActiveAt?: string | null;
+      nickname: string;
+      /** @description The account still waits for its activation code. */
+      pending: boolean;
+      /**
+       * Format: int32
+       * @description Practice sets submitted in the last 7 days.
+       */
+      practiceWeek: number;
+      /**
+       * Format: int32
+       * @description Percent correct in practice submitted in the last 30 days; `null` with none.
+       */
+      scoreMonth?: number | null;
+      /** Format: uuid */
+      studentId: string;
+      username: string;
+    };
     /** @enum {string} */
     CodePurposeDto: "activate" | "reset";
     CompleteGoogleSignupRequest: {
@@ -1009,6 +1306,22 @@ export interface components {
      * @enum {string}
      */
     ConversationModeDto: "ask" | "learn";
+    CreateAssignmentRequest: {
+      chapterId?: string | null;
+      /** @description RFC 3339; `null` for no due date. */
+      dueAt?: string | null;
+      practiceType: string;
+      subjectId: string;
+      title: string;
+      topic: string;
+      /** Format: int64 */
+      totalQuestions: number;
+    };
+    CreateClassRequest: {
+      /** Format: int32 */
+      grade: number;
+      name: string;
+    };
     CreateConversationRequest: {
       /** @description `null` for "all subjects". */
       subjectId?: string | null;
@@ -1214,6 +1527,12 @@ export interface components {
       timedOut?: boolean;
     };
     GeneratePracticeRequest: {
+      /**
+       * Format: uuid
+       * @description A teacher's assignment this set answers. The assignment's subject, topic, chapter, type
+       *     and count then replace the fields above, so a student cannot change what was assigned.
+       */
+      assignmentId?: string | null;
       /** @description Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval. */
       chapterId?: string | null;
       /** @description One of `mcq_normal`, `mcq_multiple_correct`, `mcq_story`, `mcq_mixed`. */
@@ -1265,6 +1584,17 @@ export interface components {
     IssuedEngineKeyDto: components["schemas"]["EngineKeyDto"] & {
       /** @description `bek_...`: shown once, never stored by this server. */
       key: string;
+    };
+    JoinClassRequest: {
+      /** @description The class code, with or without its dash, in any case. */
+      code: string;
+    };
+    JoinedClassDto: {
+      /** Format: uuid */
+      classId: string;
+      /** Format: int32 */
+      grade: number;
+      name: string;
     };
     /** @description One guided lesson, as every lesson response shows it. */
     LessonDto: {
@@ -1677,6 +2007,15 @@ export interface components {
       previewPage?: number | null;
       section?: string | null;
       title: string;
+    };
+    StudentAssignmentDto: {
+      assignment: components["schemas"]["AssignmentDto"];
+      className: string;
+      progress: components["schemas"]["AssignmentProgressDto"];
+    };
+    StudentAssignmentListDto: {
+      data: components["schemas"]["StudentAssignmentDto"][];
+      nextCursor?: string | null;
     };
     /** @description A whole account, as every auth and `/v1/me` response shows them. No password material, ever. */
     StudentDto: {
@@ -3105,6 +3444,64 @@ export interface operations {
       };
     };
   };
+  join_class: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["JoinClassRequest"];
+      };
+    };
+    responses: {
+      /** @description The caller is in the class (joining twice is fine) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JoinedClassDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Only a student joins a class */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description No open class has this code */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   list_conversations: {
     parameters: {
       query?: {
@@ -3793,6 +4190,34 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  my_assignments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Practice assigned to the caller's classes: open ones first, by due date */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentAssignmentListDto"];
         };
       };
       401: {
@@ -4559,6 +4984,576 @@ export interface operations {
         };
       };
       504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_list_classes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassListDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Students have no classes to teach */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_create_class: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateClassRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_get_class: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The class, its students with their progress, and its assignments */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassDetailDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_create_assignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAssignmentRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssignmentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The subject list could not be read */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_get_assignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description An assignment of the class */
+        assignmentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The assignment and every student's progress on it */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssignmentDetailDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_replace_join_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The class with a new code; the old one stops working */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClassDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_add_class_student: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddClassStudentRequest"];
+      };
+    };
+    responses: {
+      /** @description A new student account in the class, with its activation code */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AddedClassStudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The username is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_remove_class_student: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description A student of the class */
+        studentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The student left the class; the account stays */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_issue_student_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description A student of the class */
+        studentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description An activation code for a pending account, or a reset code for an active one */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedCodeDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The account is not a student's */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_class_subjects: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The subjects of the class's grade */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubjectsDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_class_chapters: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description One of our subject ids */
+        subjectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The subject's chapters for the class's grade */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChaptersDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
         headers: {
           [name: string]: unknown;
         };

@@ -86,6 +86,26 @@ impl FromRequestParts<AppState> for AdminActor {
     }
 }
 
+/// A teacher-area caller: a teacher, or an admin or superadmin who teaches too. A student gets the
+/// standard 403 `permission_denied`.
+pub struct TeacherActor(pub CurrentUser);
+
+impl FromRequestParts<AppState> for TeacherActor {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let id = request_id(parts);
+        let user = CurrentUser::from_request_parts(parts, state).await?;
+        if !user.role.at_least(Role::Teacher) {
+            return Err(ApiError::new(ErrorCode::PermissionDenied).into_response(&id.0));
+        }
+        Ok(Self(user))
+    }
+}
+
 /// A superadmin-only route's caller (`GET /v1/admin/audit`).
 pub struct SuperadminActor(pub CurrentUser);
 

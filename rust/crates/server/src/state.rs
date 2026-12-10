@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use belajar_ports::accounts::AccountStore;
 use belajar_ports::admin::AdminStore;
+use belajar_ports::classes::ClassStore;
 use belajar_ports::clock::Clock;
 use belajar_ports::conversations::ConversationStore;
 use belajar_ports::engine_admin::EngineAdmin;
@@ -48,6 +49,7 @@ pub struct AppState {
     pub google: Option<Arc<GoogleClient>>,
     pub progress: Arc<dyn ProgressStore>,
     pub eval: Arc<dyn EvalStore>,
+    pub classes: Arc<dyn ClassStore>,
     pub rewards: Arc<dyn RewardStore>,
     pub upstream: Arc<dyn Upstream>,
     pub clock: Arc<dyn Clock>,
@@ -84,6 +86,7 @@ impl AppState {
             google,
             progress: db.clone(),
             eval: db.clone(),
+            classes: db.clone(),
             rewards: db,
             upstream: deps.upstream,
             clock: deps.clock.clone(),

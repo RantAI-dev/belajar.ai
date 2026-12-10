@@ -68,7 +68,7 @@ fn internal(cause: impl Into<String>) -> StoreError {
     StoreError::Internal(cause.into())
 }
 
-fn parse_practice_type(name: &str) -> Result<PracticeType, StoreError> {
+pub(crate) fn parse_practice_type(name: &str) -> Result<PracticeType, StoreError> {
     // The enum's serde names are exactly the column's CHECK values.
     match name {
         "mcq_normal" => Ok(PracticeType::McqNormal),
@@ -81,7 +81,7 @@ fn parse_practice_type(name: &str) -> Result<PracticeType, StoreError> {
     }
 }
 
-fn practice_type_name(practice_type: PracticeType) -> &'static str {
+pub(crate) fn practice_type_name(practice_type: PracticeType) -> &'static str {
     match practice_type {
         PracticeType::McqNormal => "mcq_normal",
         PracticeType::McqMultipleCorrect => "mcq_multiple_correct",
@@ -193,8 +193,8 @@ impl PracticeStore for Db {
         let row = sqlx::query_as::<Postgres, SetRow>(
             "INSERT INTO practice_sets \
                  (id, student_id, subject_id, topic, practice_type, total_questions, practice, \
-                  created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) \
+                  created_at, updated_at, assignment_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9) \
              RETURNING id, subject_id, topic, practice_type, total_questions, status, practice, \
                        score_correct, submitted_at, created_at",
         )
@@ -206,6 +206,7 @@ impl PracticeStore for Db {
         .bind(into_small("total_questions", set.total_questions)?)
         .bind(Json(set.practice))
         .bind(set.created_at)
+        .bind(set.assignment_id)
         .fetch_one(&self.pool)
         .await
         .map_err(map_db_err)?;

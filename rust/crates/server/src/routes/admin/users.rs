@@ -36,8 +36,8 @@ use crate::wire::fields;
 const DEFAULT_LIMIT: u32 = 50;
 const MAX_LIMIT: u32 = 100;
 /// An `activate` code waits for its owner to open the app; a `reset` one is used the same minute.
-const ACTIVATE_CODE_DAYS: i64 = 7;
-const RESET_CODE_HOURS: i64 = 24;
+pub(crate) const ACTIVATE_CODE_DAYS: i64 = 7;
+pub(crate) const RESET_CODE_HOURS: i64 = 24;
 
 fn permission_denied(id: &RequestId) -> Response {
     ApiError::new(ErrorCode::PermissionDenied).into_response(&id.0)

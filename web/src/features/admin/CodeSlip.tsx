@@ -47,7 +47,7 @@ export function CodeSlip({ issued, activateUrl, onDone }: CodeSlipProps) {
         <dt className="text-[14px] font-extrabold text-warm-ink">Nama pengguna</dt>
         <dd className="m-0 text-[19px] font-extrabold">{issued.username}</dd>
         <dt className="text-[14px] font-extrabold text-warm-ink">Kode</dt>
-        <dd className="m-0 font-mono text-[30px] leading-none font-bold tracking-[0.14em] tabular-nums">
+        <dd className="m-0 font-mono text-[30px] leading-none font-bold tracking-[0.08em] whitespace-nowrap tabular-nums">
           {issued.code}
         </dd>
         <dt className="text-[14px] font-extrabold text-warm-ink">Berlaku sampai</dt>
