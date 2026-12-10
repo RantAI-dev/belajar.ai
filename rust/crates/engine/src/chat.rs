@@ -8,12 +8,11 @@ use futures::StreamExt;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::rag::{self, Passage};
-use crate::{AppState, Figures, Grade, data_frame, error_frame, prompt, sse_channel};
+use crate::rag::{self, Passage, Retrieval};
+use crate::{
+    AppState, Figures, Grade, data_frame, error_frame, error_frame_degraded, prompt, sse_channel,
+};
 
-/// Below this reranker score the best passage does not answer the question: say so instead of
-/// letting the model stretch it.
-pub const GROUNDED_MIN: f64 = 0.2;
 /// Passages under this score are dropped even when a better one grounds the answer.
 const PASSAGE_MIN: f64 = 0.05;
 /// About 400 words: a school answer, not an essay.
@@ -154,12 +153,25 @@ pub(crate) async fn chat(
             )
             .await
         {
-            Ok(passages) => passages,
-            Err(error) => {
-                tracing::error!(%error, "retrieval failed");
+            Retrieval::Grounded(passages) => passages,
+            Retrieval::Insufficient { best } => {
+                tracing::info!(
+                    grade,
+                    mapel = request.mapel.as_deref().unwrap_or("-"),
+                    best = best.unwrap_or(f64::NAN),
+                    retrieval_ms = started.elapsed().as_millis() as u64,
+                    "nothing in the books answers this"
+                );
+                let _ = tx.send(chunk_frame(prompt::NOT_IN_BOOK)).await;
+                let _ = tx.send(final_frame(json!([]), false, best)).await;
                 let _ = tx
-                    .send(error_frame("the books could not be searched"))
+                    .send(bytes::Bytes::from_static(b"data: [DONE]\n\n"))
                     .await;
+                return;
+            }
+            Retrieval::Unavailable(cause) => {
+                tracing::error!(error = %cause, "retrieval is degraded");
+                let _ = tx.send(error_frame_degraded()).await;
                 return;
             }
         };
@@ -178,14 +190,6 @@ pub(crate) async fn chat(
             retrieval_ms = started.elapsed().as_millis() as u64,
             "retrieved"
         );
-        if best.is_none_or(|b| b < GROUNDED_MIN) || passages.is_empty() {
-            let _ = tx.send(chunk_frame(prompt::NOT_IN_BOOK)).await;
-            let _ = tx.send(final_frame(json!([]), false, best)).await;
-            let _ = tx
-                .send(bytes::Bytes::from_static(b"data: [DONE]\n\n"))
-                .await;
-            return;
-        }
         let history = prompt::recent_history(&history);
         let messages = prompt::answer_messages(profile.as_deref(), &history, &question, &passages);
         let mut stream = match state.llm.stream(&messages, ANSWER_TOKENS).await {
@@ -255,19 +259,7 @@ mod tests {
     }
 
     fn test_state() -> AppState {
-        let cfg = crate::config::Config {
-            addr: "127.0.0.1:0".into(),
-            public_url: "http://127.0.0.1:18095".into(),
-            kb_url: "http://127.0.0.1:1".into(),
-            kb_key: "k".into(),
-            llm_url: "http://127.0.0.1:2".into(),
-            llm_model: "base".into(),
-            rerank_url: None,
-            client_keys: std::collections::HashMap::new(),
-            cache_dir: std::path::PathBuf::from("/tmp/pilot-test-cache"),
-            timeout: std::time::Duration::from_secs(5),
-        };
-        std::sync::Arc::new(crate::App::new(cfg).expect("test app"))
+        crate::test_support::app()
     }
 
     fn fig_passage(number: u32, score: f64) -> Passage {

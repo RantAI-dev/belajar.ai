@@ -170,6 +170,20 @@ impl Kb {
         })
     }
 
+    /// Whether the knowledge base answers its own `/health` within `timeout`.
+    pub async fn healthy(&self, timeout: Duration) -> bool {
+        match self
+            .http
+            .get(format!("{}/health", self.url))
+            .timeout(timeout)
+            .send()
+            .await
+        {
+            Ok(response) => response.status().is_success(),
+            Err(_) => false,
+        }
+    }
+
     pub async fn bases(&self) -> Result<Vec<KnowledgeBase>, KbError> {
         let response = self
             .http

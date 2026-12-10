@@ -23,6 +23,7 @@ bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 eventsource-stream = "0.2"                       # parse the upstream's SSE
 futures = "0.3"
+hmac = "0.12"                                    # signed book and figure URLs
 http-body-util = "0.1"
 # Google sign-in: verifies the RS256 ID token against Google's JWKS (pure-Rust crypto backend).
 jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto"] }

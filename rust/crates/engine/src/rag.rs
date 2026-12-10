@@ -15,6 +15,9 @@ pub const MAX_FIGURES_IN_CONTEXT: usize = 2;
 pub const FIGURE_LEAD_MIN: f64 = 0.25;
 /// Minimum reranker score to surface a single figure proactively in a normal conversation.
 pub const FIGURE_AUTO_MIN: f64 = 0.72;
+/// Below this reranker score the best passage does not answer the question. Chat and practice
+/// use the same threshold, so a topic that cannot ground an answer cannot ground a practice set.
+pub const GROUNDED_MIN: f64 = 0.2;
 /// About 5k tokens of book text (Indonesian runs near 3.5 characters per token).
 pub const CONTEXT_CHARS: usize = 17_000;
 /// One passage never takes more than this, so one long chunk cannot crowd out the rest.
@@ -34,6 +37,18 @@ impl Passage {
     pub fn pdf_page(&self) -> Option<u32> {
         self.chunk.page.map(|p| p + 1)
     }
+}
+
+/// What one retrieval produced. A dependency that is down must never look like a book with
+/// nothing in it, so the scored-but-empty case is separate from the could-not-score case.
+#[derive(Debug, Clone)]
+pub enum Retrieval {
+    /// Passages whose best score clears `GROUNDED_MIN`.
+    Grounded(Vec<Passage>),
+    /// Scored, and nothing in the books answers the question.
+    Insufficient { best: Option<f64> },
+    /// The search failed or relevance could not be scored; the cause is for the log.
+    Unavailable(String),
 }
 
 /// Page-layout noise the PDF extraction leaves: carriage returns and runs of blank space.

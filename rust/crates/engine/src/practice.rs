@@ -13,9 +13,10 @@ use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::rag::Passage;
+use crate::rag::{Passage, Retrieval};
 use crate::{
-    AppState, Figures, Grade, error_frame, error_response, event_frame, prompt, sse_channel,
+    AppState, Figures, Grade, error_frame, error_frame_degraded, error_response, event_frame,
+    prompt, sse_channel,
 };
 
 /// The model writes this many questions per call: small batches keep each call well inside
@@ -273,18 +274,16 @@ pub(crate) async fn generate(
             .retrieve(grade, request.mapel.as_deref(), &topics, Figures::Skip)
             .await
         {
-            Ok(p) if !p.is_empty() => p,
-            Ok(_) => {
+            Retrieval::Grounded(passages) => passages,
+            Retrieval::Insufficient { .. } => {
                 let _ = tx
                     .send(error_frame("the books have nothing on this topic"))
                     .await;
                 return;
             }
-            Err(error) => {
-                tracing::error!(%error, "practice retrieval failed");
-                let _ = tx
-                    .send(error_frame("the books could not be searched"))
-                    .await;
+            Retrieval::Unavailable(cause) => {
+                tracing::error!(error = %cause, "practice retrieval is degraded");
+                let _ = tx.send(error_frame_degraded()).await;
                 return;
             }
         };
@@ -442,14 +441,22 @@ struct KeyQuestion {
 
 /// The set comes back exactly as it was written, answer key included.
 pub(crate) async fn grade(Json(request): Json<GradeIn>) -> Response {
-    let Ok(key) = serde_json::from_value::<KeyIn>(request.practice) else {
-        return error_response(
+    match evaluate(request.practice, request.answers) {
+        Ok(body) => Json(body).into_response(),
+        Err(_) => error_response(
             StatusCode::BAD_REQUEST,
             "the practice set could not be read",
             "invalid_practice",
-        );
-    };
-    let submitted: Vec<(String, Vec<String>)> = match request.answers {
+        ),
+    }
+}
+
+/// Every question of the set is graded, in the order it was written. A question without an
+/// answer counts as wrong, so the score is out of the size of the set, not the answers sent;
+/// an answer for a question outside the set is ignored and logged.
+fn evaluate(practice: Value, answers: GradeAnswersIn) -> Result<Value, serde_json::Error> {
+    let key: KeyIn = serde_json::from_value(practice)?;
+    let mut submitted: HashMap<String, Vec<String>> = match answers {
         GradeAnswersIn::Map(map) => map
             .into_iter()
             .map(|(qid, sel)| (qid, sel.into_vec()))
@@ -459,47 +466,54 @@ pub(crate) async fn grade(Json(request): Json<GradeIn>) -> Response {
             .map(|a| (a.question_id, a.selected))
             .collect(),
     };
-    let keys: HashMap<String, (Vec<String>, String)> = key
-        .questions
-        .into_iter()
-        .map(|q| (q.id, (q.answer.into_vec(), q.explanation)))
-        .collect();
+    let total = key.questions.len();
     let mut correct_count = 0usize;
-    let mut questions = Vec::new();
-    for (question_id, selected) in &submitted {
-        let Some((expected, explanation)) = keys.get(question_id) else {
-            continue;
-        };
+    let mut questions = Vec::with_capacity(total);
+    for question in key.questions {
+        let selected = submitted.remove(&question.id).unwrap_or_default();
         let mut picked: Vec<String> = selected.iter().map(|s| s.trim().to_uppercase()).collect();
         picked.sort();
         picked.dedup();
-        let mut expected_sorted: Vec<String> =
-            expected.iter().map(|s| s.trim().to_uppercase()).collect();
-        expected_sorted.sort();
-        expected_sorted.dedup();
-        let correct = picked == expected_sorted;
+        let mut expected: Vec<String> = question
+            .answer
+            .into_vec()
+            .iter()
+            .map(|s| s.trim().to_uppercase())
+            .collect();
+        expected.sort();
+        expected.dedup();
+        let answered = !picked.is_empty();
+        let correct = answered && picked == expected;
         if correct {
             correct_count += 1;
         }
         questions.push(json!({
-            "question_id": question_id,
+            "question_id": question.id,
             "materi": "",
             "correct": correct,
-            "answered": !picked.is_empty(),
+            "answered": answered,
             "your_answer": if picked.len() == 1 { json!(picked.first()) } else { json!(picked) },
-            "answer_key": if expected_sorted.len() == 1 { json!(expected_sorted.first()) } else { json!(expected_sorted) },
-            "pembahasan": explanation,
+            "answer_key": if expected.len() == 1 { json!(expected.first()) } else { json!(expected) },
+            "pembahasan": question.explanation,
         }));
     }
-    let total = questions.len().max(1);
-    let score = ((correct_count as f64 / total as f64) * 100.0).round();
-    Json(json!({
+    for question_id in submitted.keys() {
+        tracing::warn!(
+            question_id = %question_id,
+            "an answer for a question outside the set was ignored"
+        );
+    }
+    let score = if total == 0 {
+        0.0
+    } else {
+        ((correct_count as f64 / total as f64) * 100.0).round()
+    };
+    Ok(json!({
         "questions": questions,
         "score": score,
         "materi": [],
         "recommendations": [],
     }))
-    .into_response()
 }
 
 #[cfg(test)]
@@ -602,5 +616,82 @@ mod tests {
             ["single", "multiple", "story", "story_multi"]
         );
         assert_eq!(kinds("mcq_normal", 2), ["single", "single"]);
+    }
+
+    fn practice_set(ids: &[&str]) -> Value {
+        json!({
+            "questions": ids
+                .iter()
+                .map(|id| json!({ "question_id": id, "answer_key": "A", "pembahasan": "karena A" }))
+                .collect::<Vec<_>>()
+        })
+    }
+
+    fn answers(pairs: &[(&str, &str)]) -> GradeAnswersIn {
+        GradeAnswersIn::Map(
+            pairs
+                .iter()
+                .map(|(id, choice)| {
+                    (
+                        (*id).to_owned(),
+                        AnswerSelectionIn::One((*choice).to_owned()),
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn one_right_answer_out_of_five_scores_twenty() {
+        let body = evaluate(
+            practice_set(&["q1", "q2", "q3", "q4", "q5"]),
+            answers(&[("q1", "A")]),
+        )
+        .unwrap();
+        assert_eq!(body["score"].as_f64(), Some(20.0));
+        let questions = body["questions"].as_array().unwrap();
+        assert_eq!(questions.len(), 5);
+        let ids: Vec<&str> = questions
+            .iter()
+            .map(|q| q["question_id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["q1", "q2", "q3", "q4", "q5"]);
+        assert_eq!(questions[1]["answered"], Value::Bool(false));
+        assert_eq!(questions[1]["correct"], Value::Bool(false));
+    }
+
+    #[test]
+    fn every_answer_right_scores_hundred() {
+        let body = evaluate(
+            practice_set(&["q1", "q2"]),
+            answers(&[("q1", "A"), ("q2", "A")]),
+        )
+        .unwrap();
+        assert_eq!(body["score"].as_f64(), Some(100.0));
+        assert!(
+            body["questions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|q| q["correct"] == Value::Bool(true))
+        );
+    }
+
+    #[test]
+    fn an_answer_outside_the_set_is_ignored() {
+        let body = evaluate(
+            practice_set(&["q1", "q2"]),
+            answers(&[("q1", "A"), ("q9", "A")]),
+        )
+        .unwrap();
+        assert_eq!(body["questions"].as_array().unwrap().len(), 2);
+        assert_eq!(body["score"].as_f64(), Some(50.0));
+        let ids: Vec<&str> = body["questions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|q| q["question_id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["q1", "q2"]);
     }
 }

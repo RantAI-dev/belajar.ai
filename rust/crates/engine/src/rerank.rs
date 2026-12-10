@@ -41,6 +41,20 @@ impl Reranker {
         })
     }
 
+    /// Whether the reranker answers its own `/health` within `timeout`.
+    pub async fn healthy(&self, timeout: Duration) -> bool {
+        match self
+            .http
+            .get(format!("{}/health", self.url))
+            .timeout(timeout)
+            .send()
+            .await
+        {
+            Ok(response) => response.status().is_success(),
+            Err(_) => false,
+        }
+    }
+
     /// One score per document, in the documents' order.
     pub async fn scores(&self, query: &str, documents: &[String]) -> Result<Vec<f64>, String> {
         if documents.is_empty() {
