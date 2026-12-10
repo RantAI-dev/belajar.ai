@@ -3,6 +3,7 @@
 
 mod accounts;
 mod activity;
+mod admin;
 mod conversations;
 mod google;
 mod home;
@@ -10,6 +11,7 @@ mod lessons;
 mod practice;
 mod progress;
 mod rewards;
+mod setup;
 
 use sqlx::postgres::PgPool;
 

@@ -32,7 +32,7 @@ async fn main() -> ExitCode {
     }
 
     // Store usernames are always lowercased, and `demo` already is.
-    let existing = match db.find_login_by_username(USERNAME).await {
+    let existing = match db.find_login_by_identifier(USERNAME).await {
         Ok(existing) => existing,
         Err(err) => {
             eprintln!("seed-demo: cannot look up the demo student: {err}");

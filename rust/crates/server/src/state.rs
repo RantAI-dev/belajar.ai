@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use belajar_ports::accounts::AccountStore;
+use belajar_ports::admin::AdminStore;
 use belajar_ports::clock::Clock;
 use belajar_ports::conversations::ConversationStore;
 use belajar_ports::google::GoogleSignInStore;
@@ -12,6 +13,7 @@ use belajar_ports::lessons::LessonStore;
 use belajar_ports::practice::PracticeStore;
 use belajar_ports::progress::ProgressStore;
 use belajar_ports::rewards::RewardStore;
+use belajar_ports::setup::SetupStore;
 use belajar_ports::upstream::Upstream;
 use belajar_store_pg::Db;
 
@@ -31,6 +33,8 @@ pub struct Deps {
 pub struct AppState {
     pub db: Db,
     pub accounts: Arc<dyn AccountStore>,
+    pub admin: Arc<dyn AdminStore>,
+    pub setup: Arc<dyn SetupStore>,
     pub lessons: Arc<dyn LessonStore>,
     pub home: Arc<dyn HomeStore>,
     pub conversations: Arc<dyn ConversationStore>,
@@ -64,6 +68,8 @@ impl AppState {
         Self {
             db: db.as_ref().clone(),
             accounts: db.clone(),
+            admin: db.clone(),
+            setup: db.clone(),
             conversations: db.clone(),
             lessons: db.clone(),
             home: db.clone(),

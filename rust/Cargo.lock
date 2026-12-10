@@ -245,6 +245,7 @@ dependencies = [
  "belajar-core",
  "belajar-ports",
  "chrono",
+ "serde_json",
  "sqlx",
  "tokio",
  "uuid",

@@ -19,6 +19,7 @@ pub enum ErrorCode {
     Unavailable,
     Timeout,
     GoogleDisabled,
+    PasswordChangeRequired,
 }
 
 #[rustfmt::skip]
@@ -39,6 +40,7 @@ impl ErrorCode {
         ErrorCode::Unavailable,
         ErrorCode::Timeout,
         ErrorCode::GoogleDisabled,
+        ErrorCode::PasswordChangeRequired,
     ];
 
     /// The string sent to clients.
@@ -59,6 +61,7 @@ impl ErrorCode {
             Self::Unavailable => "unavailable",
             Self::Timeout => "timeout",
             Self::GoogleDisabled => "google_disabled",
+            Self::PasswordChangeRequired => "password_change_required",
         }
     }
 
@@ -81,6 +84,7 @@ impl ErrorCode {
             Self::Unavailable => 503,
             Self::Timeout => 504,
             Self::GoogleDisabled => 404,
+            Self::PasswordChangeRequired => 403,
         }
     }
 
@@ -103,6 +107,7 @@ impl ErrorCode {
             Self::Unavailable => "The service is temporarily unavailable. Try again later.",
             Self::Timeout => "The request took too long.",
             Self::GoogleDisabled => "Sign-in with Google is not set up on this server.",
+            Self::PasswordChangeRequired => "The password must be changed before this can be used.",
         }
     }
 }

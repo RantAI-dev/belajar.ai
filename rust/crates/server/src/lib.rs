@@ -2,9 +2,11 @@
 //! one service, map the error through `api_error`.
 
 pub mod api_error;
+pub mod bootstrap;
 pub mod config;
 pub mod cookies;
 pub mod current_student;
+pub mod current_user;
 pub mod error_codes;
 pub mod google;
 pub mod logging;

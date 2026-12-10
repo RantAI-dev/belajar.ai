@@ -11,6 +11,10 @@ pub mod period;
 
 pub mod rewards;
 
+pub mod roles;
+
+pub mod secret;
+
 pub mod stars;
 
 pub mod streak;

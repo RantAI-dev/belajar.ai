@@ -505,6 +505,10 @@ mod tests {
             nickname: "budi".into(),
             grade: Grade::new(grade).unwrap(),
             theme: belajar_core::theme::ThemePreference::System,
+            email: None,
+            role: belajar_core::roles::Role::Student,
+            status: belajar_core::roles::AccountStatus::Active,
+            must_change_password: false,
             created_at: Utc.with_ymd_and_hms(2026, 11, 19, 8, 30, 0).unwrap(),
         }
     }

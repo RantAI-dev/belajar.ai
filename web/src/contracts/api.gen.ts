@@ -36,6 +36,94 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/audit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_audit"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Accounts, newest first, optionally filtered. */
+    get: operations["admin_list_users"];
+    put?: never;
+    /** Creates an account in `pending_setup` with the code that lets its owner choose a password. */
+    post: operations["admin_create_user"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/users/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Changes what an account shows, its role, or whether it may sign in. */
+    patch: operations["admin_patch_user"];
+    trace?: never;
+  };
+  "/v1/admin/users/{id}/codes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issues a new code: `activate` for an account waiting for setup, `reset` otherwise. The newest
+     *     code is the only one that works.
+     */
+    post: operations["admin_issue_code"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/auth/activate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sets the password with an admin-issued code, then signs the account in. */
+    post: operations["activate_account"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/auth/google": {
     parameters: {
       query?: never;
@@ -117,7 +205,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Signs a student in. Unknown username and wrong password answer the same body. */
+    /**
+     * Signs an account in by username or email. Unknown identifier, wrong password, a disabled
+     *     account and one that is waiting for setup all answer the same body.
+     */
     post: operations["login"];
     delete?: never;
     options?: never;
@@ -513,6 +604,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether the very first superadmin still has to be created. */
+    get: operations["setup_status"];
+    put?: never;
+    /** Consumes the setup token and creates the first superadmin, signed in like a login. */
+    post: operations["complete_setup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/subjects": {
     parameters: {
       query?: never;
@@ -594,6 +703,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @enum {string} */
+    AccountStatusDto: "active" | "pending_setup" | "disabled";
+    ActivateRequest: {
+      /** @description `XXXX-XXXX`, in either case and with or without the dash. */
+      code: string;
+      newPassword: string;
+      username: string;
+    };
     ActivityDto: {
       last30Days: components["schemas"]["ActivityWindowDto"];
       last7Days: components["schemas"]["ActivityWindowDto"];
@@ -613,6 +730,40 @@ export interface components {
       questionsAsked: number;
       /** Format: date */
       startsOn: string;
+    };
+    AdminUserDto: {
+      /** Format: date-time */
+      createdAt: string;
+      email?: string | null;
+      /** Format: int32 */
+      grade: number;
+      /** Format: uuid */
+      id: string;
+      nickname: string;
+      role: components["schemas"]["RoleDto"];
+      status: components["schemas"]["AccountStatusDto"];
+      username: string;
+    };
+    AdminUserListDto: {
+      data: components["schemas"]["AdminUserDto"][];
+      nextCursor?: string | null;
+    };
+    AuditEntryDto: {
+      action: string;
+      /** Format: uuid */
+      actorId?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      detail: Record<string, never>;
+      /** Format: uuid */
+      id: string;
+      requestId?: string | null;
+      /** Format: uuid */
+      targetUserId?: string | null;
+    };
+    AuditListDto: {
+      data: components["schemas"]["AuditEntryDto"][];
+      nextCursor?: string | null;
     };
     /** @description One growth-mindset badge and the student's progress toward it. */
     BadgeDto: {
@@ -668,6 +819,8 @@ export interface components {
     Checks: {
       postgres: string;
     };
+    /** @enum {string} */
+    CodePurposeDto: "activate" | "reset";
     CompleteGoogleSignupRequest: {
       /** Format: int32 */
       grade: number;
@@ -728,6 +881,22 @@ export interface components {
     CreateLessonRequest: {
       chapterId: string;
       subjectId: string;
+    };
+    CreateUserRequest: {
+      email?: string | null;
+      /** Format: int32 */
+      grade: number;
+      nickname: string;
+      /** @description `student`, `teacher`, `admin` or `superadmin`; only a superadmin may pick the last two. */
+      role: string;
+      username: string;
+    };
+    /** @description The account an admin just created, plus the one code that lets its owner choose a password. */
+    CreatedUserDto: {
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+      user: components["schemas"]["AdminUserDto"];
     };
     /** @description One Jakarta calendar day. */
     DayActivityDto: {
@@ -832,6 +1001,12 @@ export interface components {
       /** Format: int32 */
       streakShields: number;
     };
+    IssuedCodeDto: {
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
+      purpose: components["schemas"]["CodePurposeDto"];
+    };
     /** @description One guided lesson, as every lesson response shows it. */
     LessonDto: {
       chapterId: string;
@@ -850,8 +1025,22 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
+    /** @description One page of the audit trail. */
+    ListAuditQuery: {
+      cursor?: string | null;
+      limit?: string | null;
+    };
+    /** @description A list of users: `q` matches username, nickname or email; `cursor` is the previous `nextCursor`. */
+    ListUsersQuery: {
+      cursor?: string | null;
+      limit?: string | null;
+      q?: string | null;
+      role?: string | null;
+      status?: string | null;
+    };
     LoginRequest: {
       password: string;
+      /** @description A username or an email, in any case. */
       username: string;
     };
     /** @description `POST /v1/auth/logout` takes an empty object, so the extractor can tell `{}` from nothing. */
@@ -923,6 +1112,20 @@ export interface components {
       /** @description A `nickname` that is only whitespace is invalid, so `null` is the only "no change" form. */
       nickname?: string | null;
       theme?: null | components["schemas"]["ThemePreferenceDto"];
+    };
+    /**
+     * @description A field left out is unchanged. `"email": ""` clears the email; a value replaces it. `role` and
+     *     `status` follow the role rules, and nobody changes their own.
+     */
+    PatchUserRequest: {
+      email?: string | null;
+      /** Format: int32 */
+      grade?: number | null;
+      nickname?: string | null;
+      /** @description `student`, `teacher`, `admin` or `superadmin`. */
+      role?: string | null;
+      /** @description `active` or `disabled`; a pending account activates through its code, not here. */
+      status?: string | null;
     };
     /** @description A verified Google account waiting for its grade. */
     PendingGoogleSignupDto: {
@@ -1145,6 +1348,8 @@ export interface components {
       /** Format: int32 */
       walletStars: number;
     };
+    /** @enum {string} */
+    RoleDto: "student" | "teacher" | "admin" | "superadmin";
     SendMessageRequest: {
       /** @description 1–2000 characters, after trimming. */
       content: string;
@@ -1154,6 +1359,17 @@ export interface components {
      * @enum {string}
      */
     SessionKindDto: "practice" | "lesson" | "ask";
+    SetupRequest: {
+      email: string;
+      nickname: string;
+      password: string;
+      setupToken: string;
+      username: string;
+    };
+    SetupStatusDto: {
+      /** @description Always true on 200: once a superadmin exists the endpoint answers 404 instead. */
+      needed: boolean;
+    };
     /**
      * @description One book passage an answer used. The upstream's `page_url` stays on our server; the browser
      *     fetches the page through `pagePreviewUrl` instead.
@@ -1189,7 +1405,7 @@ export interface components {
       section?: string | null;
       title: string;
     };
-    /** @description A whole student, as every auth and `/v1/me` response shows them. No password material, ever. */
+    /** @description A whole account, as every auth and `/v1/me` response shows them. No password material, ever. */
     StudentDto: {
       /** Format: date-time */
       createdAt: string;
@@ -1197,7 +1413,14 @@ export interface components {
       grade: number;
       /** Format: uuid */
       id: string;
+      /**
+       * @description While true, every route except `GET /v1/me`, `POST /v1/auth/password` and
+       *     `POST /v1/auth/logout` answers 403 `password_change_required`.
+       */
+      mustChangePassword: boolean;
       nickname: string;
+      role: components["schemas"]["RoleDto"];
+      status: components["schemas"]["AccountStatusDto"];
       theme: components["schemas"]["ThemePreferenceDto"];
       username: string;
     };
@@ -1373,6 +1596,330 @@ export interface operations {
       };
     };
   };
+  admin_list_audit: {
+    parameters: {
+      query?: {
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuditListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Only a superadmin reads the audit trail */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_list_users: {
+    parameters: {
+      query?: {
+        /** @description Match username, nickname or email */
+        q?: string;
+        /** @description student, teacher, admin or superadmin */
+        role?: string;
+        /** @description active, pending_setup or disabled */
+        status?: string;
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUserListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateUserRequest"];
+      };
+    };
+    responses: {
+      /** @description The account and its one-time activate code */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedUserDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The username or email is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_patch_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The account */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PatchUserRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUserDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Only one active superadmin would remain */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_issue_code: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The account */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The plaintext code; it appears in no other response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedCodeDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  activate_account: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ActivateRequest"];
+      };
+    };
+    responses: {
+      /** @description The account, signed in with a session cookie */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unknown username, or a code that is wrong, used or expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Too many failed attempts; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   google_status: {
     parameters: {
       query?: never;
@@ -1544,7 +2091,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The student, with a fresh session cookie */
+      /** @description The account, with a fresh session cookie */
       200: {
         headers: {
           [name: string]: unknown;
@@ -1561,7 +2108,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorBody"];
         };
       };
-      /** @description Unknown username or wrong password */
+      /** @description Unknown username or email, or wrong password */
       401: {
         headers: {
           [name: string]: unknown;
@@ -2850,6 +3397,93 @@ export interface operations {
         };
       };
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  setup_status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SetupStatusDto"];
+        };
+      };
+      /** @description Setup is finished: a superadmin exists */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  complete_setup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupRequest"];
+      };
+    };
+    responses: {
+      /** @description The first superadmin, signed in with a session cookie */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Wrong or already used setup token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Setup is finished: a superadmin exists */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Too many failed setup attempts; see Retry-After */
+      429: {
         headers: {
           [name: string]: unknown;
         };

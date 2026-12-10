@@ -3,6 +3,7 @@
 //! `belajar-upstream`, `belajar-store-pg` and the test doubles; the server only sees these traits.
 
 pub mod accounts;
+pub mod admin;
 pub mod clock;
 pub mod conversations;
 pub mod google;
@@ -11,10 +12,14 @@ pub mod lessons;
 pub mod practice;
 pub mod progress;
 pub mod rewards;
+pub mod setup;
 pub mod store;
 pub mod upstream;
 
 pub use accounts::{AccountStore, LoginRecord, SessionRecord, StudentAccount};
+pub use admin::{
+    AdminStore, AdminUser, AuditEntry, CodePurpose, NewCode, NewUser, UserChanges, UserFilter,
+};
 pub use clock::{Clock, SystemClock};
 pub use conversations::{
     Conversation, ConversationMode, ConversationStore, Message, MessageRole, NewMessage, Page,
@@ -32,5 +37,6 @@ pub use progress::{
     SessionKind, Tally, TopicProgress,
 };
 pub use rewards::{RewardError, RewardStore, StudentRewards};
+pub use setup::{NewSuperadmin, SetupStore};
 pub use store::StoreError;
 pub use upstream::Upstream;

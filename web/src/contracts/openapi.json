@@ -48,6 +48,452 @@
         }
       }
     },
+    "/v1/admin/audit": {
+      "get": {
+        "tags": ["audit_routes"],
+        "operationId": "admin_list_audit",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size; default 50, at most 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only a superadmin reads the audit trail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users": {
+      "get": {
+        "tags": ["admin_users"],
+        "summary": "Accounts, newest first, optionally filtered.",
+        "operationId": "admin_list_users",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Match username, nickname or email",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "student, teacher, admin or superadmin",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "active, pending_setup or disabled",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size; default 50, at most 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["admin_users"],
+        "summary": "Creates an account in `pending_setup` with the code that lets its owner choose a password.",
+        "operationId": "admin_create_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The account and its one-time activate code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The username or email is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{id}": {
+      "patch": {
+        "tags": ["admin_users"],
+        "summary": "Changes what an account shows, its role, or whether it may sign in.",
+        "operationId": "admin_patch_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Only one active superadmin would remain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{id}/codes": {
+      "post": {
+        "tags": ["admin_users"],
+        "summary": "Issues a new code: `activate` for an account waiting for setup, `reset` otherwise. The newest\ncode is the only one that works.",
+        "operationId": "admin_issue_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The plaintext code; it appears in no other response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedCodeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/activate": {
+      "post": {
+        "tags": ["activation"],
+        "summary": "Sets the password with an admin-issued code, then signs the account in.",
+        "operationId": "activate_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The account, signed in with a session cookie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown username, or a code that is wrong, used or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/google": {
       "get": {
         "tags": ["google_auth"],
@@ -229,7 +675,7 @@
     "/v1/auth/login": {
       "post": {
         "tags": ["auth"],
-        "summary": "Signs a student in. Unknown username and wrong password answer the same body.",
+        "summary": "Signs an account in by username or email. Unknown identifier, wrong password, a disabled\naccount and one that is waiting for setup all answer the same body.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -243,7 +689,7 @@
         },
         "responses": {
           "200": {
-            "description": "The student, with a fresh session cookie",
+            "description": "The account, with a fresh session cookie",
             "content": {
               "application/json": {
                 "schema": {
@@ -263,7 +709,7 @@
             }
           },
           "401": {
-            "description": "Unknown username or wrong password",
+            "description": "Unknown username or email, or wrong password",
             "content": {
               "application/json": {
                 "schema": {
@@ -1924,6 +2370,102 @@
         }
       }
     },
+    "/v1/setup": {
+      "get": {
+        "tags": ["setup"],
+        "summary": "Whether the very first superadmin still has to be created.",
+        "operationId": "setup_status",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatusDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is finished: a superadmin exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["setup"],
+        "summary": "Consumes the setup token and creates the first superadmin, signed in like a login.",
+        "operationId": "complete_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The first superadmin, signed in with a session cookie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong or already used setup token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is finished: a superadmin exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed setup attempts; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/subjects": {
       "get": {
         "tags": ["subjects"],
@@ -2192,6 +2734,27 @@
   },
   "components": {
     "schemas": {
+      "AccountStatusDto": {
+        "type": "string",
+        "enum": ["active", "pending_setup", "disabled"]
+      },
+      "ActivateRequest": {
+        "type": "object",
+        "required": ["username", "code", "newPassword"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`XXXX-XXXX`, in either case and with or without the dash."
+          },
+          "newPassword": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ActivityDto": {
         "type": "object",
         "required": ["last7Days", "last30Days"],
@@ -2250,6 +2813,101 @@
           "startsOn": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "AdminUserDto": {
+        "type": "object",
+        "required": ["id", "username", "nickname", "grade", "role", "status", "createdAt"],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatusDto"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminUserListDto": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserDto"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "AuditEntryDto": {
+        "type": "object",
+        "required": ["id", "action", "detail", "createdAt"],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": ["string", "null"]
+          },
+          "targetUserId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          }
+        }
+      },
+      "AuditListDto": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
           }
         }
       },
@@ -2387,6 +3045,10 @@
             "type": "string"
           }
         }
+      },
+      "CodePurposeDto": {
+        "type": "string",
+        "enum": ["activate", "reset"]
       },
       "CompleteGoogleSignupRequest": {
         "type": "object",
@@ -2549,6 +3211,48 @@
           }
         },
         "additionalProperties": false
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "required": ["role", "username", "nickname", "grade"],
+        "properties": {
+          "email": {
+            "type": ["string", "null"]
+          },
+          "grade": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "`student`, `teacher`, `admin` or `superadmin`; only a superadmin may pick the last two."
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreatedUserDto": {
+        "type": "object",
+        "description": "The account an admin just created, plus the one code that lets its owner choose a password.",
+        "required": ["user", "code", "expiresAt"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AdminUserDto"
+          }
+        }
       },
       "DayActivityDto": {
         "type": "object",
@@ -2843,6 +3547,22 @@
           }
         }
       },
+      "IssuedCodeDto": {
+        "type": "object",
+        "required": ["code", "purpose", "expiresAt"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/CodePurposeDto"
+          }
+        }
+      },
       "LessonDto": {
         "type": "object",
         "description": "One guided lesson, as every lesson response shows it.",
@@ -2894,6 +3614,41 @@
           }
         }
       },
+      "ListAuditQuery": {
+        "type": "object",
+        "description": "One page of the audit trail.",
+        "properties": {
+          "cursor": {
+            "type": ["string", "null"]
+          },
+          "limit": {
+            "type": ["string", "null"]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListUsersQuery": {
+        "type": "object",
+        "description": "A list of users: `q` matches username, nickname or email; `cursor` is the previous `nextCursor`.",
+        "properties": {
+          "cursor": {
+            "type": ["string", "null"]
+          },
+          "limit": {
+            "type": ["string", "null"]
+          },
+          "q": {
+            "type": ["string", "null"]
+          },
+          "role": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "type": ["string", "null"]
+          }
+        },
+        "additionalProperties": false
+      },
       "LoginRequest": {
         "type": "object",
         "required": ["username", "password"],
@@ -2902,7 +3657,8 @@
             "type": "string"
           },
           "username": {
-            "type": "string"
+            "type": "string",
+            "description": "A username or an email, in any case."
           }
         },
         "additionalProperties": false
@@ -3064,6 +3820,32 @@
                 "description": "Read as text so a value outside the three gets a field error, not a bare 400."
               }
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PatchUserRequest": {
+        "type": "object",
+        "description": "A field left out is unchanged. `\"email\": \"\"` clears the email; a value replaces it. `role` and\n`status` follow the role rules, and nobody changes their own.",
+        "properties": {
+          "email": {
+            "type": ["string", "null"]
+          },
+          "grade": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "minimum": 0
+          },
+          "nickname": {
+            "type": ["string", "null"]
+          },
+          "role": {
+            "type": ["string", "null"],
+            "description": "`student`, `teacher`, `admin` or `superadmin`."
+          },
+          "status": {
+            "type": ["string", "null"],
+            "description": "`active` or `disabled`; a pending account activates through its code, not here."
           }
         },
         "additionalProperties": false
@@ -3680,6 +4462,10 @@
           }
         }
       },
+      "RoleDto": {
+        "type": "string",
+        "enum": ["student", "teacher", "admin", "superadmin"]
+      },
       "SendMessageRequest": {
         "type": "object",
         "required": ["content"],
@@ -3695,6 +4481,38 @@
         "type": "string",
         "description": "What a recent session was.",
         "enum": ["practice", "lesson", "ask"]
+      },
+      "SetupRequest": {
+        "type": "object",
+        "required": ["setupToken", "username", "email", "nickname", "password"],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "setupToken": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SetupStatusDto": {
+        "type": "object",
+        "required": ["needed"],
+        "properties": {
+          "needed": {
+            "type": "boolean",
+            "description": "Always true on 200: once a superadmin exists the endpoint answers 404 instead."
+          }
+        }
       },
       "SourceDto": {
         "type": "object",
@@ -3751,8 +4569,18 @@
       },
       "StudentDto": {
         "type": "object",
-        "description": "A whole student, as every auth and `/v1/me` response shows them. No password material, ever.",
-        "required": ["id", "username", "nickname", "grade", "theme", "createdAt"],
+        "description": "A whole account, as every auth and `/v1/me` response shows them. No password material, ever.",
+        "required": [
+          "id",
+          "username",
+          "nickname",
+          "grade",
+          "theme",
+          "role",
+          "status",
+          "mustChangePassword",
+          "createdAt"
+        ],
         "properties": {
           "createdAt": {
             "type": "string",
@@ -3767,8 +4595,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "While true, every route except `GET /v1/me`, `POST /v1/auth/password` and\n`POST /v1/auth/logout` answers 403 `password_change_required`."
+          },
           "nickname": {
             "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleDto"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatusDto"
           },
           "theme": {
             "$ref": "#/components/schemas/ThemePreferenceDto"

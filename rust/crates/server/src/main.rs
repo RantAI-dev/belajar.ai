@@ -35,6 +35,18 @@ async fn main() -> ExitCode {
         tracing::error!(code = "startup", error = %err, "migrations failed");
         return ExitCode::FAILURE;
     }
+    match belajar_server::bootstrap::ensure_bootstrap_token(&db).await {
+        // The only place this server ever logs a secret: the operator needs the token once to open
+        // /setup, it is stored only as a hash, and it stops existing with the first superadmin.
+        Ok(Some(token)) => tracing::warn!(
+            setup_token = %token,
+            "no superadmin yet: open /setup and enter this one-time token"
+        ),
+        Ok(None) => {}
+        Err(err) => {
+            tracing::error!(code = "startup", error = %err, "cannot prepare the first-run setup token")
+        }
+    }
     let upstream = match upstream_from(&config) {
         Ok(upstream) => upstream,
         Err(message) => {
