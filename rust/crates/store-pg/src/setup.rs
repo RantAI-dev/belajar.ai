@@ -161,10 +161,11 @@ impl SetupStore for Db {
     ) -> Result<StudentAccount, StoreError> {
         let mut tx = self.pool.begin().await.map_err(internal)?;
         // The conditions live on the code row itself, so a second call that waited on the same
-        // row re-checks `used_at` after the lock and finds nothing. One code, one winner.
+        // row re-checks `used_at` after the lock and finds nothing. One code, one winner. A
+        // disabled account never activates: only an admin turns it back on.
         let consumed: Option<Uuid> = sqlx::query_scalar(
             "UPDATE setup_codes SET used_at = now() \
-             WHERE user_id = (SELECT id FROM users WHERE username = $1) \
+             WHERE user_id = (SELECT id FROM users WHERE username = $1 AND status <> 'disabled') \
                AND code_hash = $2 AND used_at IS NULL AND expires_at > $3 \
              RETURNING user_id",
         )

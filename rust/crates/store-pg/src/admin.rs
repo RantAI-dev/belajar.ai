@@ -364,6 +364,14 @@ impl AdminStore for Db {
                 .execute(tx.as_mut())
                 .await
                 .map_err(map_db_err)?;
+            // A code handed out before the account was disabled must not outlive the decision.
+            sqlx::query(
+                "UPDATE setup_codes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL",
+            )
+            .bind(target)
+            .execute(tx.as_mut())
+            .await
+            .map_err(map_db_err)?;
         }
 
         write_audit(

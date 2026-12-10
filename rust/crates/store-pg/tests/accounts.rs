@@ -400,3 +400,43 @@ async fn setup_can_only_complete_once_and_only_with_the_stored_token(pool: PgPoo
     assert!(matches!(again, Err(StoreError::NotFound)));
     assert!(!db.prepare_bootstrap_token(b"right").await.unwrap());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_disabled_account_never_activates_itself_again(pool: PgPool) {
+    let db = db(&pool).await;
+    let actor = insert_user(&pool, "owner", Role::Superadmin, AccountStatus::Active).await;
+    let student = insert_user(&pool, "sari", Role::Student, AccountStatus::Active).await;
+    let reset = |hash: &'static [u8]| NewCode {
+        code_hash: hash,
+        purpose: CodePurpose::Reset,
+        expires_at: Utc::now() + Duration::hours(24),
+        created_by: actor,
+    };
+
+    // A reset code handed out before the account was disabled dies with the decision.
+    db.issue_code(student, &reset(b"before-disable"), actor, "req-1")
+        .await
+        .unwrap();
+    let disable = UserChanges {
+        status: Some(AccountStatus::Disabled),
+        ..UserChanges::default()
+    };
+    db.update_user(student, &disable, actor, "req-2")
+        .await
+        .unwrap();
+    assert!(matches!(
+        db.activate("sari", b"before-disable", "hash-1", Utc::now())
+            .await,
+        Err(StoreError::NotFound)
+    ));
+
+    // A code issued while it is disabled cannot turn it back on either.
+    db.issue_code(student, &reset(b"while-disabled"), actor, "req-3")
+        .await
+        .unwrap();
+    assert!(matches!(
+        db.activate("sari", b"while-disabled", "hash-2", Utc::now())
+            .await,
+        Err(StoreError::NotFound)
+    ));
+}
