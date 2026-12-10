@@ -4,6 +4,8 @@ export {
   type NewPasswordErrors,
   normalizeCode,
   type SetupErrors,
+  type TeacherSignupErrors,
+  validateTeacherSignup,
 } from "./accountForms";
 export { CELEBRATE_MS, celebrateMs } from "./celebrate";
 export {
@@ -31,4 +33,9 @@ export {
   type SetupScreenProps,
   type SetupSubmit,
 } from "./SetupScreen";
+export {
+  TeacherSignupScreen,
+  type TeacherSignupScreenProps,
+  type TeacherSignupSubmit,
+} from "./TeacherSignupScreen";
 export { PASSWORD_MIN, type RegisterErrors, validateRegister } from "./validate";

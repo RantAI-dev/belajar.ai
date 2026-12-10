@@ -7,6 +7,7 @@ import {
   adminCreateMessage,
   evalMessage,
   generalMessage,
+  inviteMessage,
 } from "../../contracts/messages";
 import type { ApiProblem } from "../../contracts/problem";
 import { err, ok } from "../../contracts/result";
@@ -24,6 +25,8 @@ import {
   type EvalRunScreenProps,
   EvalRunsScreen,
   type EvalRunsScreenProps,
+  InvitesScreen,
+  type InvitesScreenProps,
   type NewAccount,
   ROLE_LABEL,
   type Role,
@@ -161,6 +164,33 @@ function AccessRoute() {
   );
 }
 
+const INVITES_PATH = "/admin/undangan";
+
+function InvitesRoute() {
+  const load = useCallback<InvitesScreenProps["load"]>(async (cursor) => {
+    const r = await api.get("/v1/admin/invites", { query: { cursor: cursor ?? undefined } });
+    return r.ok
+      ? ok({ data: r.value.data, nextCursor: r.value.nextCursor ?? null })
+      : err(generalMessage(r.error));
+  }, []);
+  const create = useCallback<InvitesScreenProps["create"]>(async (note) => {
+    const r = await api.post("/v1/admin/invites", { note });
+    return r.ok ? ok(r.value) : err(inviteMessage(r.error));
+  }, []);
+  const revoke = useCallback<InvitesScreenProps["revoke"]>(async (id) => {
+    const r = await api.post("/v1/admin/invites/{id}/revoke", undefined, { pathParams: { id } });
+    return r.ok ? ok(r.value) : err(inviteMessage(r.error));
+  }, []);
+  return (
+    <InvitesScreen
+      load={load}
+      create={create}
+      revoke={revoke}
+      signupBase={`${window.location.origin}/daftar/guru`}
+    />
+  );
+}
+
 const QA_PATH = "/admin/qa";
 
 function EvalRunsRoute() {
@@ -220,9 +250,12 @@ export default function AdminRoutes() {
       ? "akses"
       : pathname.startsWith(QA_PATH)
         ? "qa"
-        : "pengguna";
+        : pathname.startsWith(INVITES_PATH)
+          ? "undangan"
+          : "pengguna";
   const tabs = [
     { key: "pengguna" as const, label: "Pengguna", href: "/admin" },
+    { key: "undangan" as const, label: "Undangan", href: INVITES_PATH },
     { key: "qa" as const, label: "Kualitas", href: QA_PATH },
     ...(access ? [{ key: "akses" as const, label: "Akses", href: "/admin/akses" }] : []),
     ...(audit ? [{ key: "audit" as const, label: "Audit", href: "/admin/audit" }] : []),
@@ -237,6 +270,7 @@ export default function AdminRoutes() {
     >
       <Routes>
         <Route index element={<UsersRoute actorId={student.id} actorRole={student.role} />} />
+        <Route path="undangan" element={<InvitesRoute />} />
         <Route path="qa" element={<EvalRunsRoute />} />
         <Route path="qa/:id" element={<EvalRunRoute />} />
         <Route path="audit" element={audit ? <AuditRoute /> : <Navigate to="/admin" replace />} />

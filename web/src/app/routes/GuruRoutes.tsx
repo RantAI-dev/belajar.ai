@@ -1,7 +1,7 @@
 import { useCallback } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router";
+import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { api } from "../../contracts/client";
-import { generalMessage, teacherMessage } from "../../contracts/messages";
+import { assignmentMessage, generalMessage, teacherMessage } from "../../contracts/messages";
 import { err, ok } from "../../contracts/result";
 import { ROLE_LABEL } from "../../features/admin";
 import {
@@ -83,23 +83,11 @@ function ClassRoute() {
     },
     [id],
   );
-  const loadSubjects = useCallback<ClassScreenProps["loadSubjects"]>(async () => {
-    const r = await api.get("/v1/teacher/classes/{id}/subjects", { pathParams: { id } });
-    return r.ok ? ok(r.value.data) : err(generalMessage(r.error));
-  }, [id]);
-  const loadChapters = useCallback<ClassScreenProps["loadChapters"]>(
-    async (subjectId) => {
-      const r = await api.get("/v1/teacher/classes/{id}/subjects/{subjectId}/chapters", {
-        pathParams: { id, subjectId },
-      });
-      return r.ok ? ok(r.value.data) : err(generalMessage(r.error));
-    },
-    [id],
-  );
+  const { loadSubjects, loadChapters } = useCatalog(id);
   const createAssignment = useCallback<ClassScreenProps["createAssignment"]>(
     async (a) => {
       const r = await api.post("/v1/teacher/classes/{id}/assignments", a, { pathParams: { id } });
-      return r.ok ? ok(r.value) : err(teacherMessage(r.error));
+      return r.ok ? ok(r.value) : err(assignmentMessage(r.error));
     },
     [id],
   );
@@ -127,13 +115,59 @@ function ClassRoute() {
 
 function AssignmentRoute() {
   const { id = "", assignmentId = "" } = useParams();
+  const navigate = useNavigate();
   const load = useCallback<AssignmentScreenProps["load"]>(async () => {
     const r = await api.get("/v1/teacher/classes/{id}/assignments/{assignmentId}", {
       pathParams: { id, assignmentId },
     });
     return r.ok ? ok(r.value) : err(sentence(teacherMessage(r.error)));
   }, [id, assignmentId]);
-  return <AssignmentScreen key={assignmentId} load={load} backHref={classHref(id)} />;
+  const catalog = useCatalog(id);
+  const save = useCallback<AssignmentScreenProps["save"]>(
+    async (a) => {
+      const r = await api.put("/v1/teacher/classes/{id}/assignments/{assignmentId}", a, {
+        pathParams: { id, assignmentId },
+      });
+      return r.ok ? ok(r.value) : err(assignmentMessage(r.error));
+    },
+    [id, assignmentId],
+  );
+  const remove = useCallback<AssignmentScreenProps["remove"]>(async () => {
+    const r = await api.delete("/v1/teacher/classes/{id}/assignments/{assignmentId}", {
+      pathParams: { id, assignmentId },
+    });
+    return r.ok ? ok(null) : err(sentence(assignmentMessage(r.error)));
+  }, [id, assignmentId]);
+  return (
+    <AssignmentScreen
+      key={assignmentId}
+      load={load}
+      loadSubjects={catalog.loadSubjects}
+      loadChapters={catalog.loadChapters}
+      save={save}
+      remove={remove}
+      onRemoved={() => navigate(classHref(id), { replace: true })}
+      backHref={classHref(id)}
+    />
+  );
+}
+
+/** The subjects and chapters of a class's grade, for the assignment form. */
+function useCatalog(id: string) {
+  const loadSubjects = useCallback<ClassScreenProps["loadSubjects"]>(async () => {
+    const r = await api.get("/v1/teacher/classes/{id}/subjects", { pathParams: { id } });
+    return r.ok ? ok(r.value.data) : err(generalMessage(r.error));
+  }, [id]);
+  const loadChapters = useCallback<ClassScreenProps["loadChapters"]>(
+    async (subjectId) => {
+      const r = await api.get("/v1/teacher/classes/{id}/subjects/{subjectId}/chapters", {
+        pathParams: { id, subjectId },
+      });
+      return r.ok ? ok(r.value.data) : err(generalMessage(r.error));
+    },
+    [id],
+  );
+  return { loadSubjects, loadChapters };
 }
 
 /** `/guru/*`: teachers and the admins above them; a student sees the ordinary "not found". */

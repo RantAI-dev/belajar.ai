@@ -3,6 +3,7 @@ import {
   attentionOf,
   type ClassMember,
   dueAtFrom,
+  dueParts,
   dueText,
   lastActiveText,
   progressText,
@@ -64,4 +65,17 @@ describe("due dates", () => {
 test("progressText", () => {
   expect(progressText({ state: "done", correct: 4, total: 5 })).toBe("4/5 benar");
   expect(progressText({ state: "not_started" })).toBe("Belum mulai");
+});
+
+describe("dueParts", () => {
+  test("reads a stored due date back as the Jakarta date and time the form shows", () => {
+    expect(dueParts("2026-12-20T10:00:00.000Z")).toEqual({ date: "2026-12-20", time: "17:00" });
+    expect(dueParts("2026-12-20T20:30:00.000Z")).toEqual({ date: "2026-12-21", time: "03:30" });
+    expect(dueParts(null)).toEqual({ date: "", time: "" });
+  });
+
+  test("round-trips with dueAtFrom", () => {
+    const { date, time } = dueParts("2026-12-20T10:00:00.000Z");
+    expect(dueAtFrom(date, time)).toBe("2026-12-20T10:00:00.000Z");
+  });
 });

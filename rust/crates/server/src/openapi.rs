@@ -22,6 +22,10 @@ use crate::routes::admin::eval_dto::{
     EvalReviewDto, EvalRunDetailDto, EvalRunDto, EvalRunListDto, EvalRunStatusDto,
     FinishEvalRunRequest, QueueEvalRunRequest, ReviewCaseRequest, ReviewVerdictDto, WorkerCaseDto,
 };
+use crate::routes::admin::invites::{
+    self as invite_routes, CreateInviteRequest, InviteStatusDto, IssuedInviteDto, TeacherInviteDto,
+    TeacherInviteListDto,
+};
 use crate::routes::admin::users as admin_users;
 use crate::routes::auth::{
     LoginRequest, LogoutRequest, PasswordChangeRequest, RegisterRequest, StudentDto,
@@ -72,6 +76,7 @@ use crate::routes::teacher::{
     assignments as teacher_assignments, catalog as teacher_catalog, classes as teacher_classes,
     student as class_student,
 };
+use crate::routes::teacher_signup::{self, TeacherSignupRequest};
 use crate::routes::{
     auth, google_auth, google_signup, health, home, lessons, me, openapi, progress, rewards, root,
     setup, subjects, tanya, tanya_messages, tanya_pages,
@@ -92,6 +97,7 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         auth::logout,
         auth::change_password,
         activation::activate,
+        teacher_signup::signup,
         setup::get_status,
         setup::complete,
         admin_users::create,
@@ -99,6 +105,9 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         admin_users::patch,
         admin_users::issue_code,
         audit_routes::list,
+        invite_routes::create,
+        invite_routes::list,
+        invite_routes::revoke,
         access_routes::list_tenants,
         access_routes::create_tenant,
         access_routes::list_keys,
@@ -120,6 +129,8 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         teacher_classes::remove_student,
         teacher_assignments::create,
         teacher_assignments::get,
+        teacher_assignments::replace,
+        teacher_assignments::delete,
         teacher_catalog::subjects,
         teacher_catalog::chapters,
         class_student::join,
@@ -164,6 +175,12 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
     components(
         schemas(
             StudentDto,
+            TeacherSignupRequest,
+            CreateInviteRequest,
+            InviteStatusDto,
+            IssuedInviteDto,
+            TeacherInviteDto,
+            TeacherInviteListDto,
             RegisterRequest,
             LoginRequest,
             LogoutRequest,

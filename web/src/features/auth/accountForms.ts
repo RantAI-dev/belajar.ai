@@ -67,6 +67,43 @@ export const validateSetup = (v: SetupValues): SetupErrors => {
   };
 };
 
+export type TeacherSignupValues = {
+  readonly code: string;
+  readonly nickname: string;
+  readonly username: string;
+  /** May be empty: a second way to sign in, nothing more. */
+  readonly email: string;
+  readonly password: string;
+  readonly confirm: string;
+};
+export type TeacherSignupErrors = Errors<keyof TeacherSignupValues | "grade">;
+
+export const validateTeacherSignup = (
+  v: TeacherSignupValues,
+  grade: number | null,
+): TeacherSignupErrors => {
+  const nickname = v.nickname.trim();
+  const email = v.email.trim();
+  return {
+    ...(isCodeShaped(v.code)
+      ? {}
+      : { code: "Kode undangan 8 huruf dan angka, seperti AB3K-9MNP." }),
+    ...(nickname.length === 0
+      ? { nickname: "Tulis nama yang mau ditampilkan ke siswa." }
+      : nickname.length > NICKNAME_MAX
+        ? { nickname: `Paling panjang ${NICKNAME_MAX} huruf.` }
+        : {}),
+    ...(USERNAME_PATTERN.test(v.username.trim())
+      ? {}
+      : { username: "Pakai 3–32 huruf, angka, titik atau garis bawah, tanpa spasi." }),
+    ...(email === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      ? {}
+      : { email: "Tulis alamat email yang lengkap, atau kosongkan saja." }),
+    ...(grade === null ? { grade: "Pilih kelas yang paling sering kamu ajar." } : {}),
+    ...passwordPair(v.password, v.confirm),
+  };
+};
+
 export type NewPasswordValues = {
   readonly current: string;
   readonly password: string;

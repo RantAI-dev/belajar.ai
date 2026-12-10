@@ -197,9 +197,9 @@ export function ClassScreen(props: ClassScreenProps) {
             <NewAssignmentPanel
               loadSubjects={props.loadSubjects}
               loadChapters={props.loadChapters}
-              onCreate={props.createAssignment}
+              onSave={props.createAssignment}
               onCancel={() => setSide({ kind: "add" })}
-              onCreated={(a) => {
+              onSaved={(a) => {
                 update((d) => ({ ...d, assignments: [a, ...d.assignments] }));
                 setSide({ kind: "add" });
               }}

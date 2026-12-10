@@ -148,6 +148,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/invites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["admin_list_invites"];
+    put?: never;
+    post: operations["admin_create_invite"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/invites/{id}/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["admin_revoke_invite"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/admin/users": {
     parameters: {
       query?: never;
@@ -357,6 +389,22 @@ export interface paths {
     put?: never;
     /** Creates a student and signs them in. */
     post: operations["register"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/auth/teacher-signup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["teacher_signup"];
     delete?: never;
     options?: never;
     head?: never;
@@ -878,9 +926,9 @@ export interface paths {
       cookie?: never;
     };
     get: operations["teacher_get_assignment"];
-    put?: never;
+    put: operations["teacher_replace_assignment"];
     post?: never;
-    delete?: never;
+    delete: operations["teacher_delete_assignment"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1333,6 +1381,10 @@ export interface components {
       label: string;
       tenantSlug: string;
     };
+    CreateInviteRequest: {
+      /** @description Who it is for, for the admin's own list ("Bu Ani, SMPN 3"). May be empty. */
+      note?: string;
+    };
     CreateLessonRequest: {
       chapterId: string;
       subjectId: string;
@@ -1574,6 +1626,8 @@ export interface components {
       /** Format: int32 */
       streakShields: number;
     };
+    /** @enum {string} */
+    InviteStatusDto: "pending" | "used" | "revoked" | "expired";
     IssuedCodeDto: {
       code: string;
       /** Format: date-time */
@@ -1584,6 +1638,12 @@ export interface components {
     IssuedEngineKeyDto: components["schemas"]["EngineKeyDto"] & {
       /** @description `bek_...`: shown once, never stored by this server. */
       key: string;
+    };
+    /** @description The only response that carries an invitation's code. */
+    IssuedInviteDto: {
+      /** @description `XXXX-XXXX`: shown once, stored only as a hash. */
+      code: string;
+      invite: components["schemas"]["TeacherInviteDto"];
     };
     JoinClassRequest: {
       /** @description The class code, with or without its dash, in any case. */
@@ -2076,6 +2136,39 @@ export interface components {
     };
     SubmitPracticeRequest: {
       answers: components["schemas"]["SubmitAnswerDto"][];
+    };
+    TeacherInviteDto: {
+      /** Format: date-time */
+      createdAt: string;
+      createdBy?: string | null;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: uuid */
+      id: string;
+      note: string;
+      status: components["schemas"]["InviteStatusDto"];
+      /** Format: date-time */
+      usedAt?: string | null;
+      /** @description The username of the account made with it. */
+      usedBy?: string | null;
+    };
+    TeacherInviteListDto: {
+      data: components["schemas"]["TeacherInviteDto"][];
+      nextCursor?: string | null;
+    };
+    TeacherSignupRequest: {
+      /** @description The invitation code, `XXXX-XXXX`, in either case and with or without the dash. */
+      code: string;
+      /** @description Optional; when given it is a second way to sign in. */
+      email?: string | null;
+      /**
+       * Format: int32
+       * @description The grade the teacher mostly teaches: the first choice when they make a class.
+       */
+      grade: number;
+      nickname: string;
+      password: string;
+      username: string;
     };
     TenantDto: {
       /** Format: date-time */
@@ -2843,6 +2936,159 @@ export interface operations {
       };
     };
   };
+  admin_list_invites: {
+    parameters: {
+      query?: {
+        /** @description The nextCursor of the previous page */
+        cursor?: string;
+        /** @description Page size; default 50, at most 100 */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Invitations, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TeacherInviteListDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_create_invite: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateInviteRequest"];
+      };
+    };
+    responses: {
+      /** @description The invitation and its code, shown this once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IssuedInviteDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  admin_revoke_invite: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The invitation */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The invitation, revoked; revoking twice changes nothing */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TeacherInviteDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Already used: the account it made stays */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   admin_list_users: {
     parameters: {
       query?: {
@@ -3435,6 +3681,65 @@ export interface operations {
       };
       /** @description The username is already taken */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_signup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TeacherSignupRequest"];
+      };
+    };
+    responses: {
+      /** @description The teacher, signed in with a session cookie */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The code is unknown, used, revoked or expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The username or email is taken; the code stays unused */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Too many wrong codes for this username; see Retry-After */
+      429: {
         headers: {
           [name: string]: unknown;
         };
@@ -5212,6 +5517,132 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["AssignmentDetailDto"];
         };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_replace_assignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description An assignment of the class */
+        assignmentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAssignmentRequest"];
+      };
+    };
+    responses: {
+      /** @description The assignment with its new fields */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssignmentDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description A student already started it: only the title and due date may change */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description The subject list could not be read */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  teacher_delete_assignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The class */
+        id: string;
+        /** @description An assignment of the class */
+        assignmentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted; sets students made for it stay theirs */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       401: {
         headers: {

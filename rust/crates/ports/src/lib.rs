@@ -11,6 +11,7 @@ pub mod engine_admin;
 pub mod eval;
 pub mod google;
 pub mod home;
+pub mod invites;
 pub mod lessons;
 pub mod practice;
 pub mod progress;

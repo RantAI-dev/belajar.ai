@@ -21,6 +21,7 @@ pub(crate) mod tanya;
 pub(crate) mod tanya_messages;
 pub(crate) mod tanya_pages;
 pub(crate) mod teacher;
+pub(crate) mod teacher_signup;
 
 use axum::Router;
 use axum::extract::Extension;
@@ -73,6 +74,7 @@ pub fn v1() -> Router<AppState> {
         .route("/widget/asset/{*path}", get(tanya_pages::widget_asset))
         .merge(auth::routes())
         .merge(activation::routes())
+        .merge(teacher_signup::routes())
         .merge(setup::routes())
         .merge(admin::routes())
         .merge(eval_worker::routes())

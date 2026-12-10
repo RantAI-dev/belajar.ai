@@ -23,6 +23,9 @@ const PRACTICE_TYPE_LABEL: Readonly<Record<string, string>> = {
   mcq_mixed: "Campuran",
 };
 
+export const isPracticeType = (t: string): t is PracticeType =>
+  (PRACTICE_TYPES as readonly string[]).includes(t);
+
 export const practiceTypeLabel = (type: string): string => PRACTICE_TYPE_LABEL[type] ?? type;
 
 export const QUESTION_COUNTS = [5, 10, 15] as const;
@@ -97,4 +100,26 @@ export const dueAtFrom = (date: string, time: string): string | null => {
   const clock = /^\d{2}:\d{2}$/.test(time) ? time : "23:59";
   const at = new Date(`${date}T${clock}:00+07:00`);
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
+};
+
+const DUE_PARTS = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Jakarta",
+});
+
+/** A stored due date back into the form's fields, in Jakarta time; empty without one. */
+export const dueParts = (iso: string | null | undefined): { date: string; time: string } => {
+  const at = iso ? new Date(iso) : null;
+  if (at === null || Number.isNaN(at.getTime())) return { date: "", time: "" };
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    DUE_PARTS.formatToParts(at).find((p) => p.type === type)?.value ?? "";
+  return {
+    date: `${part("year")}-${part("month")}-${part("day")}`,
+    time: `${part("hour")}:${part("minute")}`,
+  };
 };

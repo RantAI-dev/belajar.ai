@@ -43,6 +43,7 @@ export function LoginRoute() {
     <LoginScreen
       {...googleProp(google)}
       registerHref={`/daftar${search}`}
+      teacherSignupHref="/daftar/guru"
       submitting={submitting}
       {...(error !== undefined ? { error } : {})}
       {...(outcome !== undefined ? { outcome } : {})}

@@ -5,9 +5,28 @@ import {
   validateActivate,
   validateNewPassword,
   validateSetup,
+  validateTeacherSignup,
 } from "./accountForms";
 
 describe("account forms", () => {
+  test("teacher signup: a code, a name, a username, a grade; the email may stay empty", () => {
+    const good = {
+      code: "ab3k9mnp",
+      nickname: "Bu Ani",
+      username: "bu.ani",
+      email: "",
+      password: "rahasia123",
+      confirm: "rahasia123",
+    };
+    expect(noErrors(validateTeacherSignup(good, 7))).toBe(true);
+    expect(Object.keys(validateTeacherSignup(good, null))).toEqual(["grade"]);
+    expect(Object.keys(validateTeacherSignup({ ...good, email: "ani@" }, 7))).toEqual(["email"]);
+    expect(Object.keys(validateTeacherSignup({ ...good, code: "AB3K" }, 7))).toEqual(["code"]);
+    expect(Object.keys(validateTeacherSignup({ ...good, nickname: "  " }, 7))).toEqual([
+      "nickname",
+    ]);
+  });
+
   test("a code is read in any case, with or without the dash or spaces", () => {
     expect(normalizeCode("ab3k9mnp")).toBe("AB3K-9MNP");
     expect(normalizeCode(" ab3k - 9mnp ")).toBe("AB3K-9MNP");

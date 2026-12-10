@@ -5,6 +5,7 @@ export const PUBLIC_PATHS: readonly string[] = [
   "/masuk",
   "/daftar",
   "/daftar/google",
+  "/daftar/guru",
   "/aktifkan",
   "/setup",
 ];

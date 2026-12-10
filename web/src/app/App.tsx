@@ -14,6 +14,7 @@ import { LatihanSetupRoute, QuizRoute, ResultRoute } from "./routes/LatihanRoute
 import { NotFound } from "./routes/NotFound";
 import { ProgresRoute } from "./routes/ProgresRoute";
 import { TanyaRoute } from "./routes/TanyaRoute";
+import { TeacherSignupRoute } from "./routes/TeacherSignupRoute";
 import { TugasRoute } from "./routes/TugasRoute";
 import { Shell } from "./Shell";
 import { AuthProvider } from "./session";
@@ -46,6 +47,7 @@ export function App() {
                   <Route path="/masuk" element={<LoginRoute />} />
                   <Route path="/daftar" element={<RegisterRoute />} />
                   <Route path="/daftar/google" element={<GoogleSignupRoute />} />
+                  <Route path="/daftar/guru" element={<TeacherSignupRoute />} />
                   <Route path="/aktifkan" element={<ActivateRoute />} />
                   <Route path="/setup" element={<SetupRoute />} />
                   <Route
