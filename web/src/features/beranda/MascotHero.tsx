@@ -23,8 +23,9 @@ function usePokeLine() {
 }
 
 /**
- * Calm Beranda hero: friendly greeting + quick ask on the left, interactive 3D slime from the
- * sign-in stage on the right (centered on phones).
+ * The interactive 3D mascot, the greeting and its speech bubble at the top of Beranda. `children`
+ * (the quick question) sits under the greeting on wide screens and full width under the mascot on
+ * phones, so the hero stays short there.
  */
 export function MascotHero({
   name,
@@ -45,45 +46,42 @@ export function MascotHero({
 }) {
   const { line, react } = usePokeLine();
   return (
-    <div className="grid grid-cols-1 items-center gap-6 sm:grid-cols-[minmax(0,1fr)_220px] sm:gap-8">
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          {(level !== undefined || streakShields > 0) && (
-            <div className="flex flex-wrap items-center gap-2 text-[13px] font-extrabold">
-              {level !== undefined && (
-                <span className="text-primary-ink">
-                  Lv. {level}
-                  {levelTitle === undefined ? "" : ` · ${levelTitle}`}
-                </span>
-              )}
-              {level !== undefined && streakShields > 0 && (
-                <span aria-hidden="true" className="text-ink-faint">
-                  ·
-                </span>
-              )}
-              {streakShields > 0 && (
-                <span className="text-ink-muted">{streakShields} perisai aktif</span>
-              )}
-            </div>
-          )}
-          <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-ink sm:text-[40px]">
-            Halo, {name}!
-          </h1>
-          <p aria-live="polite" className="m-0 text-[16px] font-semibold text-ink-muted">
-            {line ?? mood.line}
-          </p>
-        </div>
-        {children}
+    <div className="grid grid-cols-[140px_minmax(0,1fr)] items-center gap-x-3 gap-y-4 sm:grid-cols-[224px_minmax(0,1fr)] sm:gap-x-8">
+      <Mascot3dCanvas
+        expression={mood.expression}
+        {...(accessory === undefined ? {} : { accessory })}
+        onPoke={react}
+        label="Sapa maskot belajar.ai"
+        className="size-[140px] sm:row-span-2 sm:size-[224px]"
+      />
+      <div className="flex min-w-0 flex-col gap-2.5 sm:self-end">
+        {(level !== undefined || streakShields > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {level !== undefined && (
+              <span className="inline-flex min-h-7 items-center rounded-full bg-hero-glow px-3 text-[13px] font-extrabold text-on-fill">
+                Lv. {level}
+                {levelTitle === undefined ? "" : ` · ${levelTitle}`}
+              </span>
+            )}
+            {streakShields > 0 && (
+              <span className="inline-flex min-h-7 items-center rounded-full bg-hero-glow px-3 text-[13px] font-extrabold text-hero-ink-soft">
+                {streakShields} Perisai Runtunan
+              </span>
+            )}
+          </div>
+        )}
+        <h1 className="m-0 font-display text-[26px] font-semibold leading-tight sm:text-[40px]">
+          Halo, {name}!
+        </h1>
+        <p
+          aria-live="polite"
+          className="m-0 self-start rounded-[16px] rounded-tl-[4px] bg-surface px-3.5 py-2.5 text-[16px] font-bold text-ink sm:px-4 sm:text-[19px]"
+        >
+          {line ?? mood.line}
+        </p>
       </div>
-
-      <div className="flex justify-center sm:justify-end">
-        <Mascot3dCanvas
-          expression={mood.expression}
-          {...(accessory === undefined ? {} : { accessory })}
-          onPoke={react}
-          size={216}
-          label="Sapa maskot belajar.ai"
-        />
+      <div className="col-span-2 flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2 sm:self-start">
+        {children}
       </div>
     </div>
   );

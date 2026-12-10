@@ -1,4 +1,5 @@
-import { ArrowRightIcon, Button, Mascot, type MascotAccessory, StarIcon } from "../../ui";
+import { ArrowRightIcon, Button, type MascotAccessory, StarIcon } from "../../ui";
+import { Mascot3dCanvas } from "../auth";
 import type { LevelView } from "./types";
 
 export function LevelHero({
@@ -17,14 +18,11 @@ export function LevelHero({
       aria-labelledby="progres-level-title"
       className="on-dark flex flex-wrap items-center gap-5 rounded-panel bg-hero p-5 text-on-fill sm:p-6"
     >
-      <Mascot
+      <Mascot3dCanvas
         expression="happy"
         accessory={accessory}
-        size={112}
-        backdrop="var(--color-hero-glow)"
-        inverse
-        animate
-        className="max-sm:size-24"
+        label="Sapa maskot belajar.ai"
+        className="size-24 sm:size-[120px]"
       />
       <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">

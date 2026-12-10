@@ -47,6 +47,10 @@ impl CannedUpstream {
                 page: None,
                 cited: true,
                 page_url: None,
+                figure_url: None,
+                figure_caption: None,
+                bse_url: None,
+                bse_catalog_url: None,
             },
             Source {
                 number: 2,
@@ -56,6 +60,10 @@ impl CannedUpstream {
                 page: Some(81),
                 cited: false,
                 page_url: Some("http://127.0.0.1:9/pages/kb-ipa-7/81.svg".into()),
+                figure_url: Some("http://127.0.0.1:9/figures/kb-ipa-7/fig-81.jpg".into()),
+                figure_caption: Some("Sambungan rel kereta api diberi celah".into()),
+                bse_url: Some("https://static.buku.kemdikbud.go.id/ipa7.pdf#page=81".into()),
+                bse_catalog_url: Some("https://buku.kemdikbud.go.id/katalog/ipa-7".into()),
             },
         ]
     }
@@ -303,6 +311,88 @@ async fn a_source_without_a_page_image_has_no_preview_and_no_page_route_answer(p
         assert_eq!(res.status, StatusCode::NOT_FOUND, "{}", res.text);
         assert_eq!(without_request_id(res.body), missing);
     }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_figure_source_is_shown_through_our_server_and_kept_with_the_message(pool: PgPool) {
+    let app = app(pool).await;
+    let budi = app.student("budi").await;
+    let siti = app.student("siti").await;
+    let (id, answer) = canned_conversation(&app, &budi).await;
+    let message_id = answer["id"].as_str().unwrap();
+
+    let sources = &answer["sources"];
+    assert!(
+        sources[0]["figureUrl"].is_null(),
+        "a text passage has no figure"
+    );
+    assert!(sources[0]["figureCaption"].is_null());
+    let figure = format!("/v1/messages/{message_id}/sources/2/figure");
+    assert_eq!(sources[1]["figureUrl"], figure.as_str());
+    assert_eq!(
+        sources[1]["figureCaption"],
+        "Sambungan rel kereta api diberi celah"
+    );
+    assert_eq!(
+        sources[1]["bseUrl"],
+        "https://static.buku.kemdikbud.go.id/ipa7.pdf#page=81"
+    );
+    assert_eq!(
+        sources[1]["bseCatalogUrl"],
+        "https://buku.kemdikbud.go.id/katalog/ipa-7"
+    );
+    assert!(
+        !answer.to_string().contains("/figures/kb-ipa-7"),
+        "the upstream's figure URL never crosses the wire"
+    );
+
+    // Inline widget asset proxy serves authenticated requests and blocks path traversal.
+    let asset = app
+        .get("/v1/widget/asset/doc1/fig-1.png?sig=abc", Some(&budi))
+        .await;
+    assert_eq!(asset.status, StatusCode::OK);
+    assert!(asset.header("content-type").unwrap().starts_with("image/"));
+    let unauth = app.get("/v1/widget/asset/doc1/fig-1.png", None).await;
+    assert_eq!(unauth.status, StatusCode::UNAUTHORIZED);
+    let traversal = app
+        .get("/v1/widget/asset/..%2Fsecret.png", Some(&budi))
+        .await;
+    assert_eq!(traversal.status, StatusCode::NOT_FOUND);
+
+    let res = app.get(&figure, Some(&budi)).await;
+    assert_eq!(res.status, StatusCode::OK);
+    assert!(res.header("content-type").unwrap().starts_with("image/"));
+    let res = app
+        .get(
+            &format!("/v1/messages/{message_id}/sources/1/figure"),
+            Some(&budi),
+        )
+        .await;
+    assert_eq!(
+        res.status,
+        StatusCode::NOT_FOUND,
+        "no figure behind source 1"
+    );
+    let res = app.get(&figure, Some(&siti)).await;
+    assert_eq!(
+        res.status,
+        StatusCode::NOT_FOUND,
+        "another student's figure"
+    );
+
+    // Reloaded from the store, the figure is still there.
+    let res = app
+        .get(&format!("/v1/conversations/{id}/messages"), Some(&budi))
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text);
+    let stored = res.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == message_id)
+        .unwrap()
+        .clone();
+    assert_eq!(stored["sources"][1]["figureUrl"], figure.as_str());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

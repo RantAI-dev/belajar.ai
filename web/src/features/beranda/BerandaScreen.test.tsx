@@ -32,22 +32,24 @@ const BASE_VIEW: BerandaView = {
 };
 
 describe("BerandaScreen", () => {
-  test("renders calm hero with level, shield, clean ask bar, continue card, missions, and progres strip", () => {
+  test("renders blue hero with 3D mascot, level, shield, quick prompts, sweep bonus, continue card, and progres strip", () => {
     const html = renderToStaticMarkup(<BerandaScreen view={BASE_VIEW} onAsk={() => {}} />);
     expect(html).toContain("Halo, Rani!");
     expect(html).toContain("Lv. 3 · Penjelajah Bab");
-    expect(html).toContain("1 perisai aktif");
-    expect(html).toContain("Tanya apa aja dari bukumu...");
+    expect(html).toContain("1 Perisai Runtunan");
+    expect(html).toContain("Coba tanya:");
+    expect(html).toContain("Kenapa rel kereta diberi celah?");
     expect(html).not.toContain("Jawabanku selalu dari buku pelajaranmu");
-    expect(html).toContain("Sapu bersih semua misi hari ini");
+    expect(html).toContain("Sapu bersih semua misi hari ini untuk bonus ekstra");
     expect(html).toContain("+15");
-    expect(html).toContain("Suhu, Kalor, dan Pemuaian");
+    expect(html).toContain("Lanjutkan petualangan: Suhu, Kalor, dan Pemuaian");
     expect(html).toContain("Langkah 2 dari 3");
     expect(html).toContain("Progres &amp; Lemari Maskot");
     expect(html).toContain("65 bintang siap ditukar");
+    expect(html).toContain("Runtunan 5 hari · 1 perisai");
   });
 
-  test("shows completed sweep state and quick-start card when no continueLesson exists", () => {
+  test("shows completed sweep state and balanced quick-start card when no continueLesson exists", () => {
     const html = renderToStaticMarkup(
       <BerandaScreen
         view={{
@@ -59,10 +61,10 @@ describe("BerandaScreen", () => {
         onAsk={() => {}}
       />,
     );
-    expect(html).toContain("Sapu bersih selesai!");
-    expect(html).toContain("Mulai dari mana?");
+    expect(html).toContain("Sapu bersih selesai! Bonus harian sudah masuk.");
+    expect(html).toContain("Mau belajar apa sekarang?");
     expect(html).toContain("Belajar bab dari buku");
     expect(html).toContain("Latihan soal cepat");
-    expect(html).not.toContain("perisai aktif");
+    expect(html).not.toContain("Perisai Runtunan");
   });
 });

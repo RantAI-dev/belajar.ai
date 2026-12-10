@@ -10,7 +10,7 @@ import {
   ProgressBar,
   paintFor,
   SubjectIcon,
-  subjectById,
+  subjectOrDynamic,
   TextField,
 } from "../../ui";
 import { GeneratingStage } from "./GeneratingStage";
@@ -40,16 +40,10 @@ function KindIcon({ kind }: { readonly kind: PracticeKind }): ReactNode {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {kind === "single" && (
+      {kind === "normal" && (
         <>
           <circle cx="12" cy="12" r="9" />
           <path d="m9 12 2 2 4-4" />
-        </>
-      )}
-      {kind === "multiple" && (
-        <>
-          <rect x="3" y="3" width="18" height="18" rx="4" />
-          <path d="m8 12 2.5 2.5L16 9" />
         </>
       )}
       {kind === "story" && <path d="M4 5h16M4 10h16M4 15h10M4 20h7" />}
@@ -63,16 +57,14 @@ const KINDS: ReadonlyArray<{
   readonly name: string;
   readonly desc: string;
 }> = [
-  { id: "single", name: "Pilihan ganda", desc: "Pilih 1 jawaban benar" },
-  { id: "multiple", name: "Benar > 1", desc: "Bisa lebih dari 1 benar" },
-  { id: "story", name: "Soal cerita", desc: "Soal dengan cerita pendek" },
-  { id: "mixed", name: "Campuran", desc: "Semua jenis dicampur" },
+  { id: "normal", name: "Pilihan Ganda", desc: "Soal pilihan tunggal & lebih dari 1 benar" },
+  { id: "story", name: "Soal Cerita", desc: "Soal cerita pendek (1 atau >1 jawaban benar)" },
+  { id: "mixed", name: "Campuran", desc: "Pilihan ganda dan soal cerita dicampur" },
 ];
 
 const KIND_NAME: Readonly<Record<PracticeKind, string>> = {
-  single: "Pilihan ganda",
-  multiple: "Benar > 1",
-  story: "Soal cerita",
+  normal: "Pilihan Ganda",
+  story: "Soal Cerita",
   mixed: "Campuran",
 };
 
@@ -106,13 +98,17 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
   } = props;
   const [customOpen, setCustomOpen] = useState(false);
 
+  const selectedChoice = view.subjects.find((item) => item.id === view.subjectId);
+  const subject = subjectOrDynamic(view.subjectId, selectedChoice?.label);
+  const paint = paintFor(subject.id);
+
   if (view.generation !== null) {
     const facts =
       view.funFacts !== undefined && view.funFacts.length > 0 ? view.funFacts : [view.funFact.text];
     return (
       <GeneratingStage
         subjectId={view.subjectId}
-        topic={view.topic.trim() || (subjectById(view.subjectId)?.name ?? "Latihan")}
+        topic={view.topic.trim() || subject.name}
         generation={view.generation}
         facts={facts}
         {...(view.funFact.source === undefined ? {} : { factSource: view.funFact.source })}
@@ -120,9 +116,6 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
       />
     );
   }
-
-  const subject = subjectById(view.subjectId);
-  const paint = paintFor(subject?.id);
   const chapters = chaptersFromView(view);
   const selectedChapter = chapters.find((c) => c.id === view.chapterId);
   const topicMatchesChapter =
@@ -174,8 +167,8 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
         </legend>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {view.subjects.map((item) => {
-            const sub = subjectById(item.id);
-            const p = paintFor(sub?.id);
+            const sub = subjectOrDynamic(item.id, item.label);
+            const p = paintFor(sub.id);
             const on = view.subjectId === item.id;
             return (
               <button
@@ -207,7 +200,7 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
                   <SubjectIcon subjectId={item.id} size={22} />
                 </span>
                 <span className="min-w-0 truncate text-[14px] font-extrabold leading-tight sm:text-[15px]">
-                  {sub?.shortName ?? item.label}
+                  {sub.shortName}
                 </span>
               </button>
             );
@@ -227,7 +220,7 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
               2 · Pilih Bab
             </h2>
             <span className="text-[14px] font-extrabold" style={{ color: paint.ink }}>
-              {subject?.name ?? "Mapel"}
+              {subject.name}
             </span>
           </div>
 
@@ -336,7 +329,7 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
             <legend className="mb-2.5 p-0 text-[13px] font-black tracking-wide text-ink-faint uppercase">
               3 · Jenis Soal
             </legend>
-            <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {KINDS.map((k) => {
                 const on = view.kind === k.id;
                 return (
@@ -408,7 +401,7 @@ export function LatihanSetupScreen(props: LatihanSetupScreenProps) {
               className="inline-flex min-h-6 items-center rounded-full border-2 px-2.5 text-[13px] font-extrabold"
               style={{ background: paint.tint, borderColor: paint.edge, color: paint.ink }}
             >
-              {subject?.shortName ?? "Latihan"}
+              {subject.shortName}
             </span>
             <span>
               {view.count} soal · {KIND_NAME[view.kind]}

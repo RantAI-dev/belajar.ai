@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  BookFigure,
   BulbIcon,
   ChatBubble,
   CITE,
@@ -78,6 +79,18 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
       </span>
     );
   };
+  // The pictures the answer cites, deduplicated by URL and capped at 2 so bubbles stay readable.
+  const figures = (() => {
+    const seen = new Set<string>();
+    const out: Array<BookSource & { readonly figure: NonNullable<BookSource["figure"]> }> = [];
+    for (const s of answer.sources) {
+      if (s.figure === undefined || seen.has(s.figure.url)) continue;
+      seen.add(s.figure.url);
+      out.push({ ...s, figure: s.figure });
+      if (out.length >= 2) break;
+    }
+    return out;
+  })();
   const keyOf = (s: CitationSegment, i: number) => `${i}:${s.kind === "text" ? s.text : s.id}`;
   return (
     <ChatBubble from="mascot" avatar={avatarFor(answer)} streaming={streaming}>
@@ -97,6 +110,16 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
               ),
             )}
           </p>
+          {!streaming &&
+            figures.map((s) => (
+              <BookFigure
+                key={s.id}
+                src={s.figure.url}
+                caption={s.figure.caption}
+                from={`${s.book}${s.page === undefined ? "" : ` · hal. ${s.page}`}`}
+                {...(s.fileUrl !== undefined ? { onOpen: () => setReading(s) } : {})}
+              />
+            ))}
           {!streaming && answer.example !== undefined && (
             <div className="flex items-center gap-3 rounded-[16px] bg-warm px-3.5 py-3">
               <BulbIcon className="shrink-0" />
@@ -123,6 +146,9 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
                   title={active.title}
                   {...(active.fileUrl !== undefined ? { onOpen: () => setReading(active) } : {})}
                   {...(active.imageUrl !== undefined ? { imageUrl: active.imageUrl } : {})}
+                  {...(active.fileUrl !== undefined && active.filePage !== undefined
+                    ? { pdf: { src: active.fileUrl, page: active.filePage } }
+                    : {})}
                 />
               )}
             </div>
@@ -140,6 +166,7 @@ export function AnswerBubble({ answer }: { readonly answer: Answer }) {
             .join(" · ")}
           src={reading.fileUrl}
           {...(reading.filePage !== undefined ? { page: reading.filePage } : {})}
+          {...(reading.bseUrl !== undefined ? { bseUrl: reading.bseUrl } : {})}
           onClose={() => setReading(null)}
         />
       )}

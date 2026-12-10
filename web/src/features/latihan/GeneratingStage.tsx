@@ -9,7 +9,7 @@ import {
   Mascot,
   ProgressBar,
   paintFor,
-  subjectById,
+  subjectOrDynamic,
 } from "../../ui";
 import { generationSteps, generationText, slotsOf } from "./generation";
 import type { Generation } from "./types";
@@ -33,8 +33,8 @@ export function GeneratingStage({
   onCancel,
 }: GeneratingStageProps) {
   const [factIndex, setFactIndex] = useState(0);
-  const subject = subjectById(subjectId);
-  const paint = paintFor(subject?.id);
+  const subject = subjectOrDynamic(subjectId);
+  const paint = paintFor(subject.id);
   const text = generationText(generation);
   const steps = generationSteps(generation);
   const slots = slotsOf(generation);

@@ -30,6 +30,19 @@ const answer = (over: Partial<MessageDto> = {}): MessageDto => ({
 });
 
 describe("sourceFromDto", () => {
+  test("a picture from the book carries its image and caption", () => {
+    const figure = sourceFromDto("m2", {
+      ...SOURCE,
+      figureUrl: "/v1/messages/m2/sources/1/figure",
+      figureCaption: "Gambar 4.9 Ayunan Newton",
+    });
+    expect(figure.figure).toEqual({
+      url: "/v1/messages/m2/sources/1/figure",
+      caption: "Gambar 4.9 Ayunan Newton",
+    });
+    expect(sourceFromDto("m2", SOURCE).figure).toBeUndefined();
+  });
+
   test("labels the chip with its number and page, and previews the same-origin page", () => {
     expect(sourceFromDto("m2", SOURCE)).toEqual({
       id: "m2-1",

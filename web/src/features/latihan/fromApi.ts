@@ -20,8 +20,7 @@ type TopicMasteryDto = components["schemas"]["TopicMasteryDto"];
 type SubmitPracticeRequest = components["schemas"]["SubmitPracticeRequest"];
 
 const PRACTICE_TYPES: Readonly<Record<PracticeKind, string>> = {
-  single: "mcq_normal",
-  multiple: "mcq_multiple_correct",
+  normal: "mcq_normal",
   story: "mcq_story",
   mixed: "mcq_mixed",
 };
@@ -33,7 +32,7 @@ export const questionFromDto = (q: QuestionDto): QuizQuestion => {
   const story = q.story ?? "";
   return {
     id: q.id,
-    kind: q.kind,
+    kind: q.kind === "multiple" ? "multiple" : "single",
     prompt: q.stem,
     ...(story === "" ? {} : { story }),
     options: q.options.map((o) => ({ id: o.label, text: o.text })),
@@ -50,7 +49,7 @@ export const setFromDto = (s: PracticeSetDto): QuizSet => ({
 
 const sourceLink = (s: SourceDto): { label: string; href?: string } => {
   const page = s.page ?? null;
-  const url = s.pagePreviewUrl ?? null;
+  const url = s.pagePreviewUrl ?? s.bseUrl ?? null;
   return {
     label: `Lihat di ${s.title}${page === null ? "" : ` · hal. ${page}`}`,
     ...(url === null ? {} : { href: url }),
@@ -144,7 +143,7 @@ const isQuestion = (v: unknown): boolean =>
   isRecord(v) &&
   typeof v.id === "string" &&
   typeof v.stem === "string" &&
-  (v.kind === "single" || v.kind === "multiple" || v.kind === "story") &&
+  (v.kind === "single" || v.kind === "multiple") &&
   Array.isArray(v.options) &&
   v.options.every((o) => isRecord(o) && typeof o.label === "string" && typeof o.text === "string");
 

@@ -182,9 +182,7 @@ fn subjects(data: &ProgressData, now: DateTime<Utc>) -> Vec<SubjectProgressDto> 
             let attempts = topics.iter().map(|t| t.attempts).sum();
             SubjectProgressDto {
                 subject_id: subject_id.to_owned(),
-                name: subject::by_id(subject_id)
-                    .map_or(subject_id, |s| s.name)
-                    .to_owned(),
+                name: subject::display_name(subject_id),
                 attempts,
                 correct,
                 mastery_percent: mastery_percent(correct, attempts),

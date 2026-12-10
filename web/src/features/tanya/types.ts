@@ -20,6 +20,12 @@ export type BookSource = {
   readonly fileUrl?: string;
   /** In a whole-book PDF, the 1-based page the source cites. */
   readonly filePage?: number;
+  /** The source is a picture from the book (a diagram or photo), shown inside the answer. */
+  readonly figure?: { readonly url: string; readonly caption: string };
+  /** Official Kemendikdasmen BSE PDF URL (`#page=N`), when provided by upstream. */
+  readonly bseUrl?: string;
+  /** Official Kemendikdasmen BSE catalog page URL, when provided by upstream. */
+  readonly bseCatalogUrl?: string;
 };
 
 export type TanyaMessage =

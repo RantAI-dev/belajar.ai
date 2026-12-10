@@ -16,7 +16,6 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use belajar_core::mastery::{mastery_level, mastery_percent};
-use belajar_core::subject;
 use belajar_ports::practice::{PracticeSetStatus, StoredPracticeSet};
 
 use crate::RequestId;
@@ -27,6 +26,7 @@ use crate::routes::practice::practice_dto::{
     GradedQuestion, PracticeResultDto, PracticeSetDto, PracticeSetListDto, TopicMasteryDto,
     TopicMasteryListDto, result_dto, set_dto, summary_dto,
 };
+use crate::routes::subject_catalog;
 use crate::state::AppState;
 use crate::store_errors;
 use crate::upstream_errors;
@@ -289,11 +289,21 @@ pub(crate) async fn topic_mastery(
     let Ok(Query(params)) = query else {
         return ApiError::new(ErrorCode::InvalidRequest).into_response(&id.0);
     };
-    if let Some(subject_id) = params.subject_id.as_deref()
-        && subject::by_id(subject_id).is_none()
-    {
-        let error = fields::invalid_format("subjectId", "one of our subject ids");
-        return ApiError::invalid(vec![error]).into_response(&id.0);
+    if let Some(subject_id) = params.subject_id.as_deref() {
+        let account = match state.accounts.get_student(student.student_id).await {
+            Ok(account) => account,
+            Err(err) => return store_errors::into_response(err, &id.0),
+        };
+        match subject_catalog::resolve_subject(state.upstream.as_ref(), account.grade, subject_id)
+            .await
+        {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                let error = fields::invalid_format("subjectId", "one of our subject ids");
+                return ApiError::invalid(vec![error]).into_response(&id.0);
+            }
+            Err(err) => return upstream_errors::into_response(&err, &id.0),
+        }
     }
     let entries = match state
         .practice

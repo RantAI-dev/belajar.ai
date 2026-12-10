@@ -339,6 +339,23 @@ export interface paths {
     patch: operations["patch_me"];
     trace?: never;
   };
+  "/v1/messages/{messageId}/sources/{number}/figure": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The figure (a diagram or photo from the book) one source is, with the upstream's content type. */
+    get: operations["message_source_figure"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/messages/{messageId}/sources/{number}/page": {
     parameters: {
       query?: never;
@@ -553,6 +570,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/widget/asset/{path}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proxies an inline book figure served by Elise at `/widget/asset/{path}` (with its query string)
+     *     behind the student's session so the browser never talks directly to the upstream origin.
+     */
+    get: operations["widget_asset"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -754,9 +791,11 @@ export interface components {
       message: string;
     };
     GeneratePracticeRequest: {
+      /** @description Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval. */
+      chapterId?: string | null;
       /** @description One of `mcq_normal`, `mcq_multiple_correct`, `mcq_story`, `mcq_mixed`. */
       practiceType: string;
-      /** @description One of our eight subject ids, e.g. `ipa`. */
+      /** @description Subject id for the student's grade, e.g. `ipa` or `fisika`. */
       subjectId: string;
       topic: string;
       /**
@@ -1018,10 +1057,10 @@ export interface components {
       story?: string | null;
     };
     /**
-     * @description One question's kind as the client sees it.
+     * @description One question's kind as the client sees it. A story/scenario may accompany either kind.
      * @enum {string}
      */
-    QuestionKindDto: "single" | "multiple" | "story";
+    QuestionKindDto: "single" | "multiple";
     Ready: {
       checks?: null | components["schemas"]["Checks"];
       status: string;
@@ -1120,6 +1159,17 @@ export interface components {
      *     fetches the page through `pagePreviewUrl` instead.
      */
     SourceDto: {
+      /** @description Official Kemendikdasmen BSE catalog page URL, when provided by upstream. */
+      bseCatalogUrl?: string | null;
+      /** @description Official Kemendikdasmen BSE PDF URL (`#page=N`), when provided by upstream. */
+      bseUrl?: string | null;
+      /** @description What the figure shows, for its caption and alt text. `null` when it is not a figure. */
+      figureCaption?: string | null;
+      /**
+       * @description `/v1/messages/{messageId}/sources/{number}/figure` when this passage is a figure from the
+       *     book (a diagram or photo), shown in the answer; else `null`.
+       */
+      figureUrl?: string | null;
       isCited: boolean;
       /**
        * Format: int32
@@ -2246,6 +2296,71 @@ export interface operations {
       };
     };
   };
+  message_source_figure: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The message the source belongs to */
+        messageId: string;
+        /** @description The source's citation number */
+        number: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The figure image bytes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   message_source_page: {
     parameters: {
       query?: never;
@@ -2886,6 +3001,69 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  widget_asset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Asset path under upstream /widget/asset/ */
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The figure asset bytes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      504: {
         headers: {
           [name: string]: unknown;
         };

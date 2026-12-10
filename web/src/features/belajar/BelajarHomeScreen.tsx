@@ -1,4 +1,4 @@
-import { Mascot, SubjectCard, subjectById } from "../../ui";
+import { Mascot, SubjectCard, subjectOrDynamic } from "../../ui";
 import type { SubjectEntry } from "./types";
 
 export function BelajarHomeScreen({ subjects }: { readonly subjects: readonly SubjectEntry[] }) {
@@ -17,8 +17,7 @@ export function BelajarHomeScreen({ subjects }: { readonly subjects: readonly Su
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-4">
         {subjects.map((s) => {
-          const subject = subjectById(s.subjectId);
-          if (subject === undefined) return null;
+          const subject = subjectOrDynamic(s.subjectId, s.name);
           return (
             <SubjectCard
               key={s.subjectId}

@@ -12,7 +12,7 @@ import {
   ProgressBar,
   paintFor,
   RichText,
-  subjectById,
+  subjectOrDynamic,
 } from "../../ui";
 import type { QuizQuestion } from "./types";
 
@@ -37,21 +37,25 @@ export type QuizScreenProps = {
   readonly submitError: string | null;
 };
 
-const KIND_LABEL: Record<QuizQuestion["kind"], string> = {
-  single: "Pilihan ganda",
-  multiple: "Benar lebih dari satu",
-  story: "Soal cerita",
-};
+function kindLabelOf(q: QuizQuestion): string {
+  if (q.story !== undefined && q.kind === "multiple") return "Soal cerita · Benar lebih dari satu";
+  if (q.story !== undefined) return "Soal cerita";
+  return q.kind === "multiple" ? "Benar lebih dari satu" : "Pilihan ganda";
+}
 
-const HINT: Record<QuizQuestion["kind"], string> = {
-  single: "Pilih 1 jawaban yang benar.",
-  multiple: "Pilih semua jawaban yang benar. Bisa lebih dari satu!",
-  story: "Baca ceritanya dulu, lalu pilih 1 jawaban.",
-};
+function hintOf(q: QuizQuestion): string {
+  if (q.story !== undefined && q.kind === "multiple") {
+    return "Baca ceritanya, lalu pilih semua jawaban yang benar!";
+  }
+  if (q.story !== undefined) return "Baca ceritanya dulu, lalu pilih 1 jawaban.";
+  return q.kind === "multiple"
+    ? "Pilih semua jawaban yang benar. Bisa lebih dari satu!"
+    : "Pilih 1 jawaban yang benar.";
+}
 
 export function QuizScreen(p: QuizScreenProps) {
-  const subject = subjectById(p.subjectId);
-  const paint = paintFor(subject?.id);
+  const subject = subjectOrDynamic(p.subjectId);
+  const paint = paintFor(subject.id);
   const isLast = p.index >= p.total - 1;
   const q = p.question;
 
@@ -65,7 +69,7 @@ export function QuizScreen(p: QuizScreenProps) {
               className="inline-flex min-h-7 shrink-0 items-center rounded-full border-2 px-3 text-[13px] font-extrabold"
               style={{ background: paint.tint, borderColor: paint.edge, color: paint.ink }}
             >
-              {subject?.shortName ?? "Latihan"}
+              {subject.shortName}
             </span>
             <span className="truncate text-[15px] font-extrabold text-ink">{p.topic}</span>
           </div>
@@ -132,9 +136,9 @@ export function QuizScreen(p: QuizScreenProps) {
             className="text-[13px] font-black tracking-wide uppercase"
             style={{ color: paint.ink }}
           >
-            Soal {p.index + 1} · {KIND_LABEL[q.kind]}
+            Soal {p.index + 1} · {kindLabelOf(q)}
           </span>
-          <span className="text-[14px] font-bold text-ink-faint">{HINT[q.kind]}</span>
+          <span className="text-[14px] font-bold text-ink-faint">{hintOf(q)}</span>
         </div>
 
         {q.story !== undefined && (

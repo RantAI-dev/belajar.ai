@@ -1,4 +1,4 @@
-import { AppLink, Button, ChatIcon, subjectById } from "../../ui";
+import { AppLink, Button, ChatIcon, subjectOrDynamic } from "../../ui";
 import type { ConversationSummary } from "./types";
 
 export type HistoryView = {
@@ -32,7 +32,7 @@ export function HistoryList({
       </h2>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {view.items.map((c) => {
-          const subject = c.subjectId === null ? undefined : subjectById(c.subjectId);
+          const subject = c.subjectId === null ? undefined : subjectOrDynamic(c.subjectId);
           return (
             <li key={c.id}>
               <AppLink

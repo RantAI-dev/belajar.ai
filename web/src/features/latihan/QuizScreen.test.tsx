@@ -8,7 +8,7 @@ import type { QuizQuestion, ReviewItem } from "./types";
 
 const question: QuizQuestion = {
   id: "q1",
-  kind: "story",
+  kind: "single",
   story: "Ibu membeli kue seharga Rp5.000 dan $3 permen.",
   prompt: "Berapakah $\\frac{1}{4} + \\frac{2}{4}$?",
   options: [
@@ -96,7 +96,7 @@ describe("Latihan redesigned screens", () => {
           subjectId: "ipa",
           chapterId: "bab-3",
           topic: "Suhu, Kalor, dan Pemuaian",
-          kind: "single",
+          kind: "normal",
           count: 5,
           counts: [5, 10, 15],
           generation: null,
@@ -118,8 +118,39 @@ describe("Latihan redesigned screens", () => {
     expect(out).toContain("Suhu, Kalor, dan Pemuaian");
     expect(out).toContain("Hampir");
     expect(out).toContain("4 · Berapa Soal?");
+    expect(out).toContain("Pilihan Ganda");
+    expect(out).toContain("Soal Cerita");
+    expect(out).toContain("Campuran");
     expect(out).not.toContain("Rekomendasi");
     expect(out).not.toContain("menit");
+  });
+
+  test("quiz renders story + multiple-choice (`cerita_multi`) with both scenario card and multi hint", () => {
+    const out = renderToStaticMarkup(
+      <QuizScreen
+        topic="Pemuaian"
+        subjectId="fisika"
+        question={{
+          ...question,
+          kind: "multiple",
+          story: "Dua kejadian pemuaian diamati di laboratorium.",
+        }}
+        index={0}
+        total={2}
+        chosen={["A"]}
+        onChoose={noop}
+        onPrev={noop}
+        onNext={noop}
+        onFinish={noop}
+        canFinish={false}
+        submitting={false}
+        submitError={null}
+      />,
+    );
+    expect(out).toContain("Cerita singkat");
+    expect(out).toContain("Dua kejadian pemuaian diamati di laboratorium.");
+    expect(out).toContain("Soal cerita · Benar lebih dari satu");
+    expect(out).toContain("Fisika");
   });
 
   test("setup switches into the focused generating stage while questions are built", () => {
@@ -131,7 +162,7 @@ describe("Latihan redesigned screens", () => {
           subjectId: "ipa",
           chapterId: "",
           topic: "Suhu, Kalor, dan Pemuaian",
-          kind: "single",
+          kind: "normal",
           count: 5,
           counts: [5, 10, 15],
           generation: { stage: "generating", ready: 3, total: 5 },

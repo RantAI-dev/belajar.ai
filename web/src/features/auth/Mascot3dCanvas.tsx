@@ -24,11 +24,11 @@ const wants3d = (reduced: boolean): boolean => {
 export type Mascot3dCanvasProps = {
   /** Shown on the SVG fallback before 3D loads or when WebGL / motion is unavailable. */
   readonly expression?: MascotExpression;
-  /** Equipped wardrobe accessory shown on the SVG fallback. */
+  /** Equipped wardrobe accessory shown on both the 3D mascot and the SVG fallback. */
   readonly accessory?: MascotAccessory;
   /** Called whenever the student clicks, taps, or activates the mascot. */
   readonly onPoke?: () => void;
-  /** Diameter of the circular stage in CSS pixels. */
+  /** Optional fixed diameter in CSS pixels; omit to size responsively via `className`. */
   readonly size?: number;
   readonly label?: string;
   readonly className?: string;
@@ -44,13 +44,18 @@ export function Mascot3dCanvas({
   expression: fallbackExpression = "happy",
   accessory,
   onPoke,
-  size = 216,
+  size,
   label = DEFAULT_LABEL,
   className,
 }: Mascot3dCanvasProps) {
   const reduced = useReducedMotion();
   const live = useRef<Live>(newLive(0));
   const host = useRef<HTMLDivElement>(null);
+  const resolvedAccessory: MascotAccessory = accessory ?? "default";
+  const accessoryRef = useRef<MascotAccessory>(resolvedAccessory);
+  accessoryRef.current = resolvedAccessory;
+  const setAccessoryRef = useRef<((next: MascotAccessory) => void) | null>(null);
+  const lastAccessoryRef = useRef<MascotAccessory>(resolvedAccessory);
   const onPokeRef = useRef(onPoke);
   onPokeRef.current = onPoke;
   const [in3d, setIn3d] = useState(false);
@@ -98,18 +103,29 @@ export function Mascot3dCanvas({
           live: live.current,
           onPoke: poke,
           label,
+          accessory: accessoryRef.current,
         });
         if (scene === null) return;
         dispose = scene.dispose;
+        setAccessoryRef.current = scene.setAccessory;
         setIn3d(true);
       })
       .catch(() => {});
     return () => {
       gone = true;
+      setAccessoryRef.current = null;
       dispose?.();
       setIn3d(false);
     };
   }, [reduced, poke, label]);
+
+  useEffect(() => {
+    setAccessoryRef.current?.(resolvedAccessory);
+    if (lastAccessoryRef.current !== resolvedAccessory) {
+      lastAccessoryRef.current = resolvedAccessory;
+      live.current.reaction = { pose: GREETING, at: performance.now(), ms: 1400 };
+    }
+  }, [resolvedAccessory]);
 
   useEffect(() => {
     if (in3d) return;
@@ -122,15 +138,16 @@ export function Mascot3dCanvas({
     return () => window.clearInterval(id);
   }, [in3d, fallbackExpression]);
 
-  const svgSize = Math.round(size * 0.86);
+  const svgSize = Math.round((size ?? 224) * 0.86);
 
   return (
     <div
       className={cx(
         "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--color-mascot-backdrop)",
+        size === undefined && "size-[216px]",
         className,
       )}
-      style={{ width: size, height: size }}
+      {...(size === undefined ? {} : { style: { width: size, height: size } })}
     >
       {!in3d && (
         <Mascot
@@ -141,7 +158,7 @@ export function Mascot3dCanvas({
           interactive
           onActivate={poke}
           title={label}
-          className="relative"
+          className="relative size-[86%]"
         />
       )}
       <div

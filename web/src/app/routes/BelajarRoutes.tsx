@@ -15,7 +15,7 @@ import {
   nextStep,
   QUIZ_TOTAL,
 } from "../../features/belajar";
-import { ErrorState, isSubjectId, LoadingState, SUBJECTS } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import { useChat } from "../chat";
 import { useHome } from "../home";
 import { useAuth } from "../session";
@@ -40,11 +40,12 @@ type Load<T> =
 
 export function ChapterMapRoute() {
   const { subjectId = "" } = useParams();
-  if (!isSubjectId(subjectId)) return <NotFound />;
+  if (subjectId === "") return <NotFound />;
   return <ChapterMap key={subjectId} subjectId={subjectId} />;
 }
 
 function ChapterMap({ subjectId }: { readonly subjectId: string }) {
+  const { subjects } = useSubjectGrid();
   const [selected, setSelected] = useState<string | null>(null);
   const [chapters, setChapters] = useState<Load<readonly ChapterDto[]>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -80,7 +81,7 @@ function ChapterMap({ subjectId }: { readonly subjectId: string }) {
     <ChapterMapScreen
       view={{
         subjectId,
-        subjectIds: SUBJECTS.map((s) => s.id),
+        subjectIds: subjects.map((s) => s.id),
         chapters: chapterNodes(chapters.value),
       }}
       selectedChapterId={selected}
@@ -93,7 +94,7 @@ function ChapterMap({ subjectId }: { readonly subjectId: string }) {
 
 export function ChapterSessionRoute() {
   const { subjectId = "", chapterId = "" } = useParams();
-  if (!isSubjectId(subjectId)) return <NotFound />;
+  if (subjectId === "" || chapterId === "") return <NotFound />;
   return (
     <LessonStart key={`${subjectId}/${chapterId}`} subjectId={subjectId} chapterId={chapterId} />
   );

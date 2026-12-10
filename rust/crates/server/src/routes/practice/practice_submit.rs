@@ -214,14 +214,14 @@ fn validate_answers(
             ));
         }
         let count_ok = match question.kind {
-            QuestionKind::Single | QuestionKind::Story => answer.selected.len() == 1,
+            QuestionKind::Single => answer.selected.len() == 1,
             QuestionKind::Multiple => !answer.selected.is_empty(),
         };
         if !count_ok {
             let field = format!("/answers/{index}/selected");
             let error = match question.kind {
                 QuestionKind::Multiple => fields::out_of_count(&field, 1, None),
-                _ => fields::out_of_count(&field, 1, Some(1)),
+                QuestionKind::Single => fields::out_of_count(&field, 1, Some(1)),
             };
             errors.push(error);
         }
@@ -347,9 +347,10 @@ mod tests {
     #[test]
     fn the_set_of_questions_is_only_used_through_its_borrow() {
         // The unused-set warning would appear if the helper kept a copy; one call pins the shape.
-        let questions = vec![question("q1", QuestionKind::Story, &["A", "B"])];
-        let set = set_of(&questions);
-        let errors = validate_answers(&set.questions, &[answer("q1", &["A"])]);
+        let mut q = question("q1", QuestionKind::Multiple, &["A", "B"]);
+        q.story = Some("Cerita singkat.".into());
+        let set = set_of(&[q]);
+        let errors = validate_answers(&set.questions, &[answer("q1", &["A", "B"])]);
         assert!(errors.is_empty());
     }
 }

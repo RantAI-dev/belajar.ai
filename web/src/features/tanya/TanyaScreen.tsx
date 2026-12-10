@@ -3,8 +3,9 @@ import {
   LoadingState,
   Mascot,
   MascotIcon,
+  PRIMARY_PAINT,
   paintFor,
-  subjectById,
+  subjectOrDynamic,
   ToggleChip,
 } from "../../ui";
 import { Composer } from "./Composer";
@@ -38,10 +39,7 @@ function FilterChips({
   readonly onFilterChange: (filter: SubjectFilter) => void;
 }) {
   const all = { id: "semua", shortName: "Semua" };
-  const chips = [
-    all,
-    ...subjects.map((id) => subjectById(id) ?? undefined).filter((s) => s !== undefined),
-  ];
+  const chips = [all, ...subjects.map((id) => subjectOrDynamic(id))];
   return (
     <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
       <legend className="float-left mr-2 p-0 text-[15px] font-bold text-ink-muted">
@@ -52,7 +50,7 @@ function FilterChips({
           key={s.id}
           pressed={filter === s.id}
           onPressedChange={() => onFilterChange(s.id)}
-          accent={paintFor(s.id)}
+          accent={s.id === "semua" ? PRIMARY_PAINT : paintFor(s.id)}
         >
           {s.shortName}
         </ToggleChip>

@@ -1,4 +1,5 @@
-import { Button, Card, CheckIcon, cx, Mascot, type MascotAccessory, StarIcon } from "../../ui";
+import { Button, Card, CheckIcon, cx, type MascotAccessory, StarIcon } from "../../ui";
+import { Mascot3dCanvas } from "../auth";
 import type { ShopItemView } from "./types";
 
 export type WardrobeSectionProps = {
@@ -61,12 +62,11 @@ export function WardrobeSection({
 
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[260px_minmax(0,1fr)]">
         <div className="flex flex-col items-center gap-3 rounded-[22px] border-2 border-line bg-page p-5 text-center">
-          <Mascot
+          <Mascot3dCanvas
             expression="happy"
             accessory={equippedAccessory}
-            size={148}
-            backdrop="light"
-            animate
+            size={168}
+            label={`Pratinjau maskot 3D dengan ${currentItem?.name ?? "Topi Wisuda"}`}
           />
           <span className="font-display text-[20px] font-semibold text-ink">
             {currentItem?.name ?? "Topi Wisuda"}

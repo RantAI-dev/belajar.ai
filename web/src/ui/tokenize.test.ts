@@ -152,3 +152,20 @@ describe("mermaid fences", () => {
     expect(kinds(tokenize("```\nharga $5 dan $x = 2$\n```"))).toEqual(["code"]);
   });
 });
+
+describe("inline widget figures", () => {
+  test("rewrites /widget/asset/ markdown images to the authenticated /v1 proxy", () => {
+    const segs = tokenize("Lihat gambar berikut:\n![Sel tumbuhan](/widget/asset/doc1/fig-1.png)");
+    expect(kinds(segs)).toEqual(["text", "image"]);
+    expect(segs[1]).toEqual({
+      kind: "image",
+      alt: "Sel tumbuhan",
+      src: "/v1/widget/asset/doc1/fig-1.png",
+    });
+  });
+
+  test("leaves external URLs and traversal paths as plain text", () => {
+    expect(kinds(tokenize("![x](https://evil.example/a.png)"))).toEqual(["text"]);
+    expect(kinds(tokenize("![x](/widget/asset/../secret.png)"))).toEqual(["text"]);
+  });
+});

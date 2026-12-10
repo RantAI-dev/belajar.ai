@@ -15,12 +15,12 @@ const q = (kind: QuizQuestion["kind"]): QuizQuestion => ({
 describe("toggleChoice", () => {
   test("pick-one questions replace the choice", () => {
     expect(toggleChoice(q("single"), ["A"], "B")).toEqual(["B"]);
-    expect(toggleChoice(q("story"), [], "A")).toEqual(["A"]);
+    expect(toggleChoice({ ...q("single"), story: "Cerita." }, [], "A")).toEqual(["A"]);
   });
 
-  test("pick-many questions toggle", () => {
+  test("pick-many questions toggle (including story + multi)", () => {
     expect(toggleChoice(q("multiple"), ["A"], "B")).toEqual(["A", "B"]);
-    expect(toggleChoice(q("multiple"), ["A", "B"], "A")).toEqual(["B"]);
+    expect(toggleChoice({ ...q("multiple"), story: "Cerita." }, ["A", "B"], "A")).toEqual(["B"]);
   });
 
   test("an unknown option changes nothing", () => {

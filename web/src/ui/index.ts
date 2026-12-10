@@ -1,5 +1,6 @@
 export { AppHeader, type AppHeaderProps, type NavKey } from "./AppHeader";
 export { Avatar } from "./Avatar";
+export { BookFigure, type BookFigureProps } from "./BookFigure";
 export { Button, ButtonLink, type ButtonProps, type ButtonVariant, buttonClass } from "./Button";
 export { APP_NAME } from "./brand";
 export { Card, type CardTone } from "./Card";
@@ -75,11 +76,14 @@ export {
   isSubjectId,
   PRIMARY_PAINT,
   paintFor,
+  paletteIdFor,
   SUBJECTS,
   type Subject,
   type SubjectId,
   type SubjectPaint,
   subjectById,
+  subjectDisplayName,
+  subjectOrDynamic,
   subjectPaint,
 } from "./subjects";
 export { ToggleChip } from "./ToggleChip";

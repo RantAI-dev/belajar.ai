@@ -84,6 +84,8 @@ use crate::wire::mastery::{MasteryLevelDto, TrendDto};
         tanya_messages::post_message,
         tanya_messages::list_messages,
         tanya_pages::message_source_page,
+        tanya_pages::message_source_figure,
+        tanya_pages::widget_asset,
         practice_generate::create_practice_set,
         practice_views::list_practice_sets,
         practice_views::get_practice_set,

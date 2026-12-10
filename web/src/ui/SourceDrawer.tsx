@@ -14,6 +14,8 @@ export type SourceDrawerProps = {
   readonly src: string;
   /** In a whole book, the 1-based page the source cites. */
   readonly page?: number;
+  /** Optional official Kemendikdasmen BSE PDF link (`#page=N`) for external viewing. */
+  readonly bseUrl?: string;
   readonly onClose: () => void;
 };
 
@@ -85,7 +87,7 @@ const iconButton =
  * `<dialog>`: the page behind is inert, Escape closes it, and focus returns to what opened it.
  * Mount it to open it; `onClose` asks the parent to unmount it.
  */
-export function SourceDrawer({ title, subtitle, src, page, onClose }: SourceDrawerProps) {
+export function SourceDrawer({ title, subtitle, src, page, bseUrl, onClose }: SourceDrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -146,6 +148,16 @@ export function SourceDrawer({ title, subtitle, src, page, onClose }: SourceDraw
             </h2>
             {subtitle !== undefined && (
               <span className="text-[15px] font-semibold text-ink-muted">{subtitle}</span>
+            )}
+            {bseUrl !== undefined && (
+              <a
+                href={bseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 self-start text-[13px] font-extrabold text-primary-ink underline underline-offset-2 hover:opacity-80"
+              >
+                Buka PDF resmi Kemendikdasmen
+              </a>
             )}
           </div>
           <button
@@ -225,7 +237,7 @@ export function SourceDrawer({ title, subtitle, src, page, onClose }: SourceDraw
               <img
                 src={book.url}
                 alt={`Halaman buku: ${title}`}
-                className="mx-auto block max-w-none rounded-[6px] bg-paper shadow-[0_1px_6px_var(--color-sheet-shadow)]"
+                className="mx-auto block max-w-none rounded-[6px] bg-(--color-paper) shadow-[0_1px_6px_var(--color-sheet-shadow)]"
                 style={{ width: pageWidth }}
               />
             </div>

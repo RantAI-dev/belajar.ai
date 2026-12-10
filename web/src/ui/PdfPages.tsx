@@ -104,7 +104,7 @@ export function PdfPages({
               slots.current[i] = el;
             }}
             data-page={n}
-            className="relative shrink-0 scroll-mt-5 rounded-[6px] bg-paper shadow-[0_1px_6px_var(--color-sheet-shadow)]"
+            className="relative shrink-0 scroll-mt-5 rounded-[6px] bg-(--color-paper) shadow-[0_1px_6px_var(--color-sheet-shadow)]"
             style={{
               width: pageWidth,
               aspectRatio: `1 / ${aspect}`,

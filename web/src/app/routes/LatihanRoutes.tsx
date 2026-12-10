@@ -30,10 +30,11 @@ import {
   startQuiz,
   submissionOf,
 } from "../../features/latihan";
-import { ErrorState, isSubjectId, LoadingState } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import { useHome } from "../home";
 import { useAbortOnLeave } from "../leave";
 import { rememberedSet, rememberSet } from "../practiceCache";
+import { useSubjectGrid } from "../subjects";
 import { latihanHref } from "./latihanHref";
 import { NotFound } from "./NotFound";
 
@@ -43,12 +44,17 @@ export function LatihanSetupRoute() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const controller = useAbortOnLeave();
+  const { subjects: gradeSubjects } = useSubjectGrid();
+  const subjectChoices =
+    gradeSubjects.length > 0
+      ? gradeSubjects.map((s) => ({ id: s.id, label: s.name }))
+      : LATIHAN_SUBJECTS;
   const fromLink = params.get("mapel") ?? "";
-  const [subjectId, setSubjectId] = useState<string>(isSubjectId(fromLink) ? fromLink : "ipa");
+  const [subjectId, setSubjectId] = useState<string>(fromLink !== "" ? fromLink : "ipa");
   const [chapters, setChapters] = useState<readonly ChapterDto[]>([]);
   const [chapterId, setChapterId] = useState("");
   const [topic, setTopic] = useState(params.get("topik") ?? "");
-  const [kind, setKind] = useState<PracticeKind>("single");
+  const [kind, setKind] = useState<PracticeKind>("normal");
   const [count, setCount] = useState(5);
   const [generation, setGeneration] = useState<Generation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +64,14 @@ export function LatihanSetupRoute() {
   // Read when a subject's chapters arrive, without reloading them on every keystroke.
   const latest = useRef({ topic, keepTopic });
   latest.current = { topic, keepTopic };
+
+  useEffect(() => {
+    if (gradeSubjects.length === 0) return;
+    if (!gradeSubjects.some((s) => s.id === subjectId)) {
+      const first = gradeSubjects[0];
+      if (first !== undefined) setSubjectId(first.id);
+    }
+  }, [gradeSubjects, subjectId]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -100,9 +114,21 @@ export function LatihanSetupRoute() {
     genCtrl.current = ctrl;
     // An object, so the stream callback's write is visible after the await.
     const got: { set: PracticeSetDto | null } = { set: null };
+    const selectedChapter = chapters.find((c) => c.id === chapterId);
+    const matchedChapterId =
+      selectedChapter !== undefined &&
+      selectedChapter.title.trim().toLowerCase() === topic.trim().toLowerCase()
+        ? selectedChapter.id
+        : undefined;
     const r = await postStream(
       "/v1/practice-sets",
-      { subjectId, topic: topic.trim(), practiceType: practiceTypeOf(kind), totalQuestions: count },
+      {
+        subjectId,
+        topic: topic.trim(),
+        ...(matchedChapterId === undefined ? {} : { chapterId: matchedChapterId }),
+        practiceType: practiceTypeOf(kind),
+        totalQuestions: count,
+      },
       {
         signal: ctrl.signal,
         onEvent: (e) => {
@@ -143,7 +169,7 @@ export function LatihanSetupRoute() {
   return (
     <LatihanSetupScreen
       view={{
-        subjects: LATIHAN_SUBJECTS,
+        subjects: subjectChoices,
         chapters: chapterChoices(chapters),
         chapterItems: chapterItems(chapters, mastery),
         subjectId,

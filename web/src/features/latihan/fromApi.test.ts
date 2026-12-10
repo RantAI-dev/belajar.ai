@@ -25,7 +25,7 @@ const DTO: PracticeSetDto = {
     {
       id: "q2",
       number: 2,
-      kind: "story",
+      kind: "multiple",
       story: "Dina menuang teh panas.",
       stem: "Mengapa gelas retak?",
       options: [
@@ -48,10 +48,12 @@ const DTO: PracticeSetDto = {
 };
 
 describe("practice set", () => {
-  test("kinds map to the server's practice types", () => {
-    expect(["single", "multiple", "story", "mixed"].map((k) => practiceTypeOf(k as never))).toEqual(
-      ["mcq_normal", "mcq_multiple_correct", "mcq_story", "mcq_mixed"],
-    );
+  test("kinds map to the server's 3 practice types", () => {
+    expect(["normal", "story", "mixed"].map((k) => practiceTypeOf(k as never))).toEqual([
+      "mcq_normal",
+      "mcq_story",
+      "mcq_mixed",
+    ]);
   });
 
   test("questions come in number order with labels as option ids; no story means none", () => {

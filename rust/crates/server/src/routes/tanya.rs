@@ -7,7 +7,6 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use belajar_core::subject;
 use belajar_ports::conversations::{Conversation, ConversationMode, Message, MessageRole};
 use belajar_ports::upstream::Source;
 use chrono::{DateTime, Utc};
@@ -18,8 +17,10 @@ use uuid::Uuid;
 use crate::RequestId;
 use crate::api_error::{ApiError, ErrorBody, FieldError};
 use crate::current_student::CurrentStudent;
+use crate::routes::subject_catalog;
 use crate::state::AppState;
 use crate::store_errors;
+use crate::upstream_errors;
 use crate::wire::cursor;
 use crate::wire::extract::{ApiJson, ApiQuery};
 use crate::wire::instant;
@@ -118,6 +119,15 @@ pub struct SourceDto {
     /// When `pagePreviewUrl` serves the whole book (a PDF) rather than one page: the 1-based page
     /// of that file the source cites. `null` when the preview is the page itself.
     pub preview_page: Option<u32>,
+    /// `/v1/messages/{messageId}/sources/{number}/figure` when this passage is a figure from the
+    /// book (a diagram or photo), shown in the answer; else `null`.
+    pub figure_url: Option<String>,
+    /// What the figure shows, for its caption and alt text. `null` when it is not a figure.
+    pub figure_caption: Option<String>,
+    /// Official Kemendikdasmen BSE PDF URL (`#page=N`), when provided by upstream.
+    pub bse_url: Option<String>,
+    /// Official Kemendikdasmen BSE catalog page URL, when provided by upstream.
+    pub bse_catalog_url: Option<String>,
 }
 
 /// The message's own id, for the sources' preview URLs.
@@ -134,6 +144,16 @@ impl SourceDto {
                 .as_ref()
                 .map(|_| format!("/v1/messages/{message_id}/sources/{}/page", source.number)),
             preview_page: source.page_url.as_deref().and_then(pdf_page_fragment),
+            figure_url: source
+                .figure_url
+                .as_ref()
+                .map(|_| format!("/v1/messages/{message_id}/sources/{}/figure", source.number)),
+            figure_caption: source
+                .figure_url
+                .as_ref()
+                .and(source.figure_caption.clone()),
+            bse_url: source.bse_url.clone(),
+            bse_catalog_url: source.bse_catalog_url.clone(),
         }
     }
 }
@@ -335,14 +355,22 @@ pub(crate) async fn create_conversation(
     ApiJson(req): ApiJson<CreateConversationRequest>,
 ) -> Response {
     let mut errors = Vec::new();
-    if let Some(subject_id) = &req.subject_id
-        && subject::by_id(subject_id).is_none()
-    {
-        errors.push(bad_field(
-            "/subjectId",
-            "invalid_format",
-            "Must be one of the known subject ids.".into(),
-        ));
+    if let Some(subject_id) = &req.subject_id {
+        let account = match state.accounts.get_student(student.student_id).await {
+            Ok(account) => account,
+            Err(err) => return store_errors::into_response(err, &id.0),
+        };
+        match subject_catalog::resolve_subject(state.upstream.as_ref(), account.grade, subject_id)
+            .await
+        {
+            Ok(Some(_)) => {}
+            Ok(None) => errors.push(bad_field(
+                "/subjectId",
+                "invalid_format",
+                "Must be one of the known subject ids.".into(),
+            )),
+            Err(err) => return upstream_errors::into_response(&err, &id.0),
+        }
     }
     if !errors.is_empty() {
         return ApiError::invalid(errors).into_response(&id.0);
@@ -551,6 +579,10 @@ mod tests {
                     page: Some(78),
                     cited: true,
                     page_url: Some("http://upstream/pages/kb-ipa-7/78.svg".into()),
+                    figure_url: None,
+                    figure_caption: None,
+                    bse_url: None,
+                    bse_catalog_url: None,
                 },
                 Source {
                     number: 2,
@@ -560,6 +592,10 @@ mod tests {
                     page: None,
                     cited: false,
                     page_url: None,
+                    figure_url: None,
+                    figure_caption: None,
+                    bse_url: None,
+                    bse_catalog_url: None,
                 },
             ],
             is_grounded: Some(true),

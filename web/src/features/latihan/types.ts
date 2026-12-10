@@ -1,7 +1,7 @@
 import type { MasteryLevel } from "../../ui";
 
-export type QuestionKind = "single" | "multiple" | "story";
-export type PracticeKind = QuestionKind | "mixed";
+export type QuestionKind = "single" | "multiple";
+export type PracticeKind = "normal" | "story" | "mixed";
 
 /** `id` is the option's label ("A"), which is what a submission sends. */
 export type QuizOption = { readonly id: string; readonly text: string };

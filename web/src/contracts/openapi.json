@@ -1204,6 +1204,94 @@
         }
       }
     },
+    "/v1/messages/{messageId}/sources/{number}/figure": {
+      "get": {
+        "tags": ["tanya_pages"],
+        "summary": "The figure (a diagram or photo from the book) one source is, with the upstream's content type.",
+        "operationId": "message_source_figure",
+        "parameters": [
+          {
+            "name": "messageId",
+            "in": "path",
+            "description": "The message the source belongs to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "description": "The source's citation number",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure image bytes",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/messages/{messageId}/sources/{number}/page": {
       "get": {
         "tags": ["tanya_pages"],
@@ -2024,6 +2112,82 @@
           }
         }
       }
+    },
+    "/v1/widget/asset/{path}": {
+      "get": {
+        "tags": ["tanya_pages"],
+        "summary": "Proxies an inline book figure served by Elise at `/widget/asset/{path}` (with its query string)\nbehind the student's session so the browser never talks directly to the upstream origin.",
+        "operationId": "widget_asset",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "description": "Asset path under upstream /widget/asset/",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure asset bytes",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2562,13 +2726,17 @@
         "type": "object",
         "required": ["subjectId", "topic", "practiceType", "totalQuestions"],
         "properties": {
+          "chapterId": {
+            "type": ["string", "null"],
+            "description": "Optional chapter id (from `GET /v1/subjects/{subjectId}/chapters`) to lock retrieval."
+          },
           "practiceType": {
             "type": "string",
             "description": "One of `mcq_normal`, `mcq_multiple_correct`, `mcq_story`, `mcq_mixed`."
           },
           "subjectId": {
             "type": "string",
-            "description": "One of our eight subject ids, e.g. `ipa`."
+            "description": "Subject id for the student's grade, e.g. `ipa` or `fisika`."
           },
           "topic": {
             "type": "string"
@@ -3272,8 +3440,8 @@
       },
       "QuestionKindDto": {
         "type": "string",
-        "description": "One question's kind as the client sees it.",
-        "enum": ["single", "multiple", "story"]
+        "description": "One question's kind as the client sees it. A story/scenario may accompany either kind.",
+        "enum": ["single", "multiple"]
       },
       "Ready": {
         "type": "object",
@@ -3533,6 +3701,22 @@
         "description": "One book passage an answer used. The upstream's `page_url` stays on our server; the browser\nfetches the page through `pagePreviewUrl` instead.",
         "required": ["number", "title", "isCited"],
         "properties": {
+          "bseCatalogUrl": {
+            "type": ["string", "null"],
+            "description": "Official Kemendikdasmen BSE catalog page URL, when provided by upstream."
+          },
+          "bseUrl": {
+            "type": ["string", "null"],
+            "description": "Official Kemendikdasmen BSE PDF URL (`#page=N`), when provided by upstream."
+          },
+          "figureCaption": {
+            "type": ["string", "null"],
+            "description": "What the figure shows, for its caption and alt text. `null` when it is not a figure."
+          },
+          "figureUrl": {
+            "type": ["string", "null"],
+            "description": "`/v1/messages/{messageId}/sources/{number}/figure` when this passage is a figure from the\nbook (a diagram or photo), shown in the answer; else `null`."
+          },
           "isCited": {
             "type": "boolean"
           },

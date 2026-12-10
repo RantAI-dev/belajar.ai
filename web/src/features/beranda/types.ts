@@ -12,6 +12,7 @@ export type ContinueLesson = {
 
 export type SubjectProgress = {
   readonly subjectId: string;
+  readonly name?: string;
   readonly progressLabel: string;
   /** 0..100 */
   readonly progress: number;

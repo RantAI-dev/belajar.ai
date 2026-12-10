@@ -7,10 +7,10 @@ import {
   ChatIcon,
   CheckSquareIcon,
   cx,
-  Mascot,
   type Mission,
-  subjectById,
+  subjectOrDynamic,
 } from "../../ui";
+import { Mascot3dCanvas } from "../auth";
 import { ActivitySection } from "./ActivitySection";
 import { BadgesSection } from "./BadgesSection";
 import { LevelHero } from "./LevelHero";
@@ -46,7 +46,7 @@ function RecentSessions({ sessions }: { readonly sessions: readonly SessionRow[]
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {sessions.map((s) => {
-            const subject = s.subjectId === null ? undefined : subjectById(s.subjectId);
+            const subject = s.subjectId === null ? undefined : subjectOrDynamic(s.subjectId);
             return (
               <li key={`${s.kind}-${s.id}`}>
                 <AppLink
@@ -81,7 +81,7 @@ function EmptyProgres({ accessory }: { readonly accessory: ProgresView["equipped
       aria-labelledby="progres-kosong"
       className="flex flex-col items-center gap-4 py-8 text-center"
     >
-      <Mascot mood="happy" accessory={accessory} size={120} animate />
+      <Mascot3dCanvas expression="happy" accessory={accessory} size={136} />
       <h1 id="progres-kosong" className="m-0 font-display text-[28px] font-semibold">
         Petualanganmu baru dimulai!
       </h1>
