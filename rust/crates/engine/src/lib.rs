@@ -289,6 +289,8 @@ pub fn router(state: AppState) -> Router {
         .with_state(state.clone());
     Router::new()
         .route("/health", get(health))
+        .route("/ready", get(ready::ready))
+        // The first path this check had; kept so a monitor pointed at it keeps working.
         .route("/health/ready", get(ready::ready))
         .merge(api)
         .merge(files)
@@ -332,7 +334,7 @@ fn percent_encode(value: &str) -> String {
 }
 
 async fn health() -> Json<serde_json::Value> {
-    Json(json!({ "ok": true }))
+    Json(json!({ "status": "ok" }))
 }
 
 /// The bearer value of an `Authorization` header, trimmed; `None` when there is no usable one.

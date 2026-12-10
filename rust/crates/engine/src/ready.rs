@@ -1,5 +1,6 @@
-//! `GET /health/ready`: is every dependency this service needs actually answering? `/health`
-//! stays a liveness check that looks at nothing else.
+//! `GET /ready` (and its older path `/health/ready`): is every dependency this service needs
+//! actually answering? `/health` stays a liveness check that looks at nothing else. Both bodies
+//! follow `docs/conventions.md`.
 
 use std::time::Duration;
 
@@ -35,10 +36,11 @@ pub(crate) async fn ready(State(state): State<AppState>) -> Response {
     (status, Json(body)).into_response()
 }
 
-/// `{"ready":...,"checks":{"kb":"ok","llm":"ok",...}}`; the reranker and the key database appear
-/// only when configured. Names and states only: a URL or a key never reaches the body.
+/// `{"status":"ok"|"degraded","checks":{"kb":"ok","llm":"failed",...}}`; the reranker and the key
+/// database appear only when configured. Names and states only: a URL or a key never reaches the
+/// body.
 fn readiness(kb: bool, llm: bool, rerank: Option<bool>, db: Option<bool>) -> (StatusCode, Value) {
-    let state = |up: bool| json!(if up { "ok" } else { "down" });
+    let state = |up: bool| json!(if up { "ok" } else { "failed" });
     let mut checks = Map::new();
     checks.insert("kb".into(), state(kb));
     checks.insert("llm".into(), state(llm));
@@ -55,7 +57,8 @@ fn readiness(kb: bool, llm: bool, rerank: Option<bool>, db: Option<bool>) -> (St
     } else {
         StatusCode::SERVICE_UNAVAILABLE
     };
-    (status, json!({ "ready": ready, "checks": checks }))
+    let summary = if ready { "ok" } else { "degraded" };
+    (status, json!({ "status": summary, "checks": checks }))
 }
 
 #[cfg(test)]
@@ -69,21 +72,21 @@ mod tests {
     fn the_body_names_each_dependency_and_never_a_url() {
         let (status, body) = readiness(true, true, Some(false), None);
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(body["ready"], json!(false));
+        assert_eq!(body["status"], json!("degraded"));
         assert_eq!(body["checks"]["kb"], json!("ok"));
         assert_eq!(body["checks"]["llm"], json!("ok"));
-        assert_eq!(body["checks"]["rerank"], json!("down"));
+        assert_eq!(body["checks"]["rerank"], json!("failed"));
         assert!(!body.to_string().contains("http"));
 
         let (status, body) = readiness(true, true, None, None);
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["ready"], json!(true));
+        assert_eq!(body["status"], json!("ok"));
         assert!(body["checks"].get("rerank").is_none());
         assert!(body["checks"].get("db").is_none());
 
         let (status, body) = readiness(true, true, None, Some(false));
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(body["checks"]["db"], json!("down"));
+        assert_eq!(body["checks"]["db"], json!("failed"));
         let (status, _) = readiness(true, true, None, Some(true));
         assert_eq!(status, StatusCode::OK);
     }
@@ -106,5 +109,34 @@ mod tests {
             ready(State(down)).await.status(),
             StatusCode::SERVICE_UNAVAILABLE
         );
+    }
+
+    #[tokio::test]
+    async fn ready_answers_on_both_paths_and_health_reads_as_the_convention_says() {
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+
+        let app = crate::test_support::app_with("http://127.0.0.1:1", "http://127.0.0.1:1", None);
+        let get = |path: &'static str| {
+            let router = crate::router(app.clone());
+            async move {
+                let request = axum::http::Request::get(path)
+                    .body(axum::body::Body::empty())
+                    .unwrap();
+                let response = router.oneshot(request).await.unwrap();
+                let status = response.status();
+                let bytes = response.into_body().collect().await.unwrap().to_bytes();
+                (status, serde_json::from_slice::<Value>(&bytes).unwrap())
+            }
+        };
+        for path in ["/ready", "/health/ready"] {
+            let (status, body) = get(path).await;
+            assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
+            assert_eq!(body["status"], json!("degraded"), "{path}");
+            assert_eq!(body["checks"]["kb"], json!("failed"), "{path}");
+        }
+        let (status, body) = get("/health").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, json!({ "status": "ok" }));
     }
 }

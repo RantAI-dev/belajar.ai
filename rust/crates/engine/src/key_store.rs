@@ -152,7 +152,7 @@ impl KeyStore {
         Ok(Self::from_pool(pool))
     }
 
-    /// Whether the database answers a trivial query within `timeout`, for `/health/ready`.
+    /// Whether the database answers a trivial query within `timeout`, for `/ready`.
     pub async fn healthy(&self, timeout: Duration) -> bool {
         let ping = sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&self.pool);
         matches!(tokio::time::timeout(timeout, ping).await, Ok(Ok(1)))

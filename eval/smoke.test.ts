@@ -42,7 +42,7 @@ describe("smoke selection", () => {
     expect(grading).toBe(true);
   });
 
-  test("the whole run keeps its 55 second deadline", () => {
-    expect(SMOKE_DEADLINE_MS).toBe(55_000);
+  test("the whole run keeps its 120 second deadline", () => {
+    expect(SMOKE_DEADLINE_MS).toBe(120_000);
   });
 });

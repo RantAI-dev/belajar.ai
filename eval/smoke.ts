@@ -14,5 +14,8 @@ export const SMOKE_IDS: readonly string[] = [
   "practice-ood-01",
 ];
 
-/** The whole smoke run must finish inside this window; going over is an infra failure. */
-export const SMOKE_DEADLINE_MS = 55_000;
+/**
+ * The whole smoke run must finish inside this window; going over is an infra failure. Practice
+ * generation alone takes 20-30 s on the pilot, so 120 s leaves room for it and still fails fast.
+ */
+export const SMOKE_DEADLINE_MS = 120_000;

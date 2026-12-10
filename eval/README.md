@@ -74,7 +74,7 @@ Mencocokkan kasus berdasarkan `id` dari `events.jsonl` kedua run, lalu mencetak 
 bun eval/run.ts --smoke --env-file ~/.config/belajar-pilot/pilot-upstream.env
 ```
 
-Menjalankan daftar tetap `SMOKE_IDS` dari `eval/smoke.ts` (8 kasus: ask faktual, LaTeX, gambar, multi-turn, penolakan, satu pelajaran `learn`, satu latihan yang sekaligus menguji grading, dan satu penolakan latihan) dengan batas **55 detik** untuk seluruh run. Melewati batas itu adalah kegagalan infra: sisa kasus dicatat `infra`, `manifest.json` menandai `timedOut: true`, dan runner keluar `1`.
+Menjalankan daftar tetap `SMOKE_IDS` dari `eval/smoke.ts` (8 kasus: ask faktual, LaTeX, gambar, multi-turn, penolakan, satu pelajaran `learn`, satu latihan yang sekaligus menguji grading, dan satu penolakan latihan) dengan batas **120 detik** untuk seluruh run (pembuatan latihan saja butuh 20–30 detik di pilot). Melewati batas itu adalah kegagalan infra: sisa kasus dicatat `infra`, `manifest.json` menandai `timedOut: true`, dan runner keluar `1`.
 
 ## Catatan grading
 
