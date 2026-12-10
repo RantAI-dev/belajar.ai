@@ -241,7 +241,7 @@ fn kb_scores(chunks: &[Chunk]) -> Result<Vec<f64>, String> {
             }
         })
         .collect::<Option<Vec<f64>>>()
-        .ok_or_else(|| "the knowledge base returned a search hit without a relevance score")?;
+        .ok_or("the knowledge base returned a search hit without a relevance score")?;
     if scored_hits == 0 && !chunks.is_empty() {
         return Err("the knowledge base scored none of its search hits".to_owned());
     }
