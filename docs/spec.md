@@ -20,7 +20,17 @@ accounts (register, login, pick grade, change password). UI copy is Indonesian. 
 https://claude.ai/artifact/NkN1vM6i3uXQevZ2fFRBJp (kid-friendly version: mascot, one colour per subject,
 big buttons, Nunito/Fredoka, RantAI Lakehouse blue).
 
-Deferred: answering offline (needs a local model), teacher dashboard, short-answer and essay questions.
+Accounts and roles: one login for everyone, with four roles: `student`, `teacher`, `admin` and
+`superadmin`. Students sign in with a username (no email). The first superadmin comes from `/setup`
+with a one-time token the server logs at start; after that, admins create accounts at `/admin` and
+hand out one-time activation codes, and the account picks its own password at `/aktifkan`.
+- Teachers (`/guru`): classes with a join code, student accounts made for the class, each student's
+  recent practice and score, and practice assignments that show on the students' Beranda. A teacher
+  sees only their own classes; another teacher's class answers 404.
+- Admins (`/admin`): accounts and codes, answer-quality (eval) runs, and the audit log; superadmins
+  also manage engine tenants and API keys.
+
+Deferred: answering offline (needs a local model), short-answer and essay questions.
 
 ## Architecture
 
@@ -62,11 +72,13 @@ with recorded response shapes; nothing in the gate needs the real service.
 ## Data (Postgres)
 
 Every row that belongs to a student carries `student_id`; repositories require it, so student A can
-never read student B's data. Tables: `schools`, `users` (username, argon2id hash, role student|teacher),
+never read student B's data. Tables: `schools`, `users` (username, argon2id hash, role student|teacher|admin|superadmin),
 `sessions`, `student_profiles` (grade, nickname, style), `conversations` (mode, subject, title),
 `messages` (role, content, cited sources), `lesson_progress` (subject, chapter, step, stars 0–3),
 `practice_sets` / `practice_answers` (answer keys stay server-side until submitted), `topic_mastery`,
-`memory_notes`, `daily_missions`, `streaks`, `star_ledger` (entries, not a balance), `jobs`.
+`memory_notes`, `daily_missions`, `streaks`, `star_ledger` (entries, not a balance), `jobs`,
+`classes` / `class_members` / `assignments` (a teacher's classes; a set made for an assignment
+carries `assignment_id`), `audit_log`, `eval_runs` / `eval_cases` / `eval_reviews`.
 
 ## Memory
 
