@@ -12,6 +12,8 @@ student's accounts, history and progress in its own database.
 | Everything, before any handoff | `scripts/check.sh` (budget: 10 minutes) |
 | Only the parts your change can affect, while iterating | `scripts/check.sh --changed` (budget: 2 minutes) |
 | One test | `cd rust && cargo test -p belajar-server --test http unknown_api_path` or `cd web && bun test src/contracts/api-error.test.ts -t "standard"` |
+| Does it work when the product runs | `scripts/verify.sh` (builds, starts the server with the fake upstream and a new database, drives `verify/*.spec.ts` in a browser, keeps evidence in `.evidence/`) |
+| What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
 | Regenerate the typed web contracts after a handler or DTO change | `scripts/gen-contracts.sh` (writes `web/src/contracts/openapi.json` and `api.gen.ts`; commit both) |
 | Run it locally | `cd web && bun run build`, then `cd rust && DATABASE_URL=… BELAJAR_WEB_DIR=../web/dist cargo run -p belajar-server --bin belajar-server` (port 8080; `DATABASE_URL` from `scripts/dev-db.sh`, demo student from `cargo run -p belajar-server --bin seed-demo`). For UI work, also `cd web && bun run dev` (proxies `/v1` to 8080). |
 
@@ -105,6 +107,13 @@ once a lint rule or a test catches it.
 - Another agent gave you a brief: you are the **worker**. Follow the brief and end with its handoff.
 - The desk, or a person, asked you to plan, delegate or review one feature: you are the **lead**.
   Load the `orchestrate` skill first.
+- You were asked to take a feature from an idea to a merged change, or do not know which step is
+  next: load the `feature` skill. Its steps are `spec`, `slice`, `orchestrate`, `verify`, `improve`.
+- A person wants something that is not written down yet: load the `spec` skill. Build nothing.
+- You were asked to check that a change works in the running product: you are the **verifier**.
+  Load the `verify` skill. You do not verify code you wrote.
+- The owner or a reviewer corrected something: log it with `scripts/corrections.sh add`. When it
+  says the correction is due, load the `improve` skill.
 - You were asked to bring this repository up to the guidelines, or to clean it up: load the
   `adopt-guidelines` skill.
 - You were asked to move code to another language: load the `port-code` skill.

@@ -3,6 +3,11 @@
 /scripts/check.sh          @kleopasevan
 /scripts/guard-diff.sh     @kleopasevan
 /scripts/merge-lane.sh     @kleopasevan
+/scripts/verify.sh         @kleopasevan
+/scripts/spec.sh           @kleopasevan
+# Lean team: the designer approves a spec. Put their name here once it is decided.
+/docs/specs/               @kleopasevan
+/.agents/team              @kleopasevan
 /.agents/risky-paths       @kleopasevan
 /.github/                  @kleopasevan
 /tests/contract/           @kleopasevan

@@ -1,0 +1,5 @@
+# Which workflow this project follows. The skills read it, and scripts/spec.sh checks what depends on it.
+#   full   product, design, engineering and QA are different people: .agents/skills/feature/team-full.md
+#   lean   product also codes, design also builds the front end, QA is separate: .agents/skills/feature/team-lean.md
+#   none   one person, or not decided yet
+lean
