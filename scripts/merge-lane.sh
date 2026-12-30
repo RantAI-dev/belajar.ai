@@ -16,6 +16,7 @@ max_lines=600
 [ "${1:-}" = --max-lines ] && max_lines="${2:?}"
 
 reasons=()
+base="$(git merge-base "$base" HEAD 2>/dev/null || echo "$base")"   # where this branch left the base
 changed="$(git diff --name-only "$base" HEAD)"
 
 if [ -f .agents/risky-paths ]; then

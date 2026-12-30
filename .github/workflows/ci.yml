@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
+      surface: ${{ steps.plan.outputs.surface }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +38,7 @@ jobs:
           if [ "$SCOPED" = true ]; then parts="$(scripts/check.sh --plan --changed)"; else parts="$(scripts/check.sh --plan)"; fi
           echo "parts: $parts"
           echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "surface=$(scripts/verify.sh --surface)" >> "$GITHUB_OUTPUT"
       - name: Merge lane
         if: github.event_name == 'pull_request'
         # Paused by the owner during rapid development: the lane is reported, not enforced. To
@@ -95,10 +97,37 @@ jobs:
       # check.sh, or "green locally" stops meaning "green in CI".
       - run: scripts/check.sh --part "${{ matrix.part }}"
 
+  # The running product, driven the way a student would. The gate above says the tests pass; this says
+  # the feature works, and keeps what it saw. Nobody reads the diff: the evidence artifact is what a
+  # person opens instead.
+  verify:
+    needs: plan
+    if: needs.plan.outputs.surface != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: scripts/setup-worktree.sh
+      - run: web/node_modules/.bin/playwright install --with-deps chromium
+      - run: scripts/verify.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-${{ github.event.pull_request.head.sha || github.sha }}
+          path: .evidence/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
+
   # The only check branch protection requires. A part that was not selected does not run; a part
-  # that was selected and failed, or was cancelled, fails this job.
+  # that was selected and failed, or was cancelled, fails this job. The same goes for verify.
   ci-required:
-    needs: [plan, check]
+    needs: [plan, check, verify]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -106,6 +135,7 @@ jobs:
       - env:
           PLAN: ${{ needs.plan.result }}
           CHECK: ${{ needs.check.result }}
+          VERIFY: ${{ needs.verify.result }}
         run: |
-          echo "plan: $PLAN, check: $CHECK"
-          [ "$PLAN" = success ] && [ "$CHECK" = success ]
+          echo "plan: $PLAN, check: $CHECK, verify: $VERIFY"
+          [ "$PLAN" = success ] && [ "$CHECK" = success ] && { [ "$VERIFY" = success ] || [ "$VERIFY" = skipped ]; }

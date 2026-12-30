@@ -47,8 +47,8 @@ PARTS=(ts rust)
 
 # A changed file here can affect every part, so --changed runs all of them.
 ALL_PATHS='^scripts/|^\.github/|^\.agents/|^\.githooks/|^\.env\.example$|(^|/)Dockerfile|^compose|^migrations/'
-# A changed file here affects no part (the repository checks still run).
-NO_PATHS='\.md$|^docs/|^LICENSE|^\.gitignore$|^\.claude/|^\.opencode/|^opencode\.json$|^t3\.json$'
+# A changed file here affects no part (the repository checks still run). CI's verify job runs the flows.
+NO_PATHS='\.md$|^docs/|^verify/|^LICENSE|^\.gitignore$|^\.claude/|^\.opencode/|^opencode\.json$|^t3\.json$'
 # Any other file that no part claims selects every part: an unknown path means everything.
 # -------------------------------------------------------------------------------------------------
 
@@ -85,23 +85,26 @@ elif [ "$mode" = staged ]; then
 fi
 
 # Which parts run. In --changed mode this fails closed: a shared or unknown file selects them all.
-present() { local var="$1_paths"; git ls-files | grep -Eq "${!var}"; }
-claims()  { local var="$1_paths"; printf '%s\n' "$2" | grep -Eq "${!var}"; }
+# Not `grep -q`: it exits on the first match, git ls-files then dies of SIGPIPE, and pipefail turns a
+# match into a failure, so on a large repository every part was skipped without a word.
+# Untracked files count too: before the first `git add`, a stack that is there must still be checked.
+present() { local var="$1_paths"; git ls-files --cached --others --exclude-standard | grep -E "${!var}" >/dev/null; }
+claims()  { local var="$1_paths"; printf '%s\n' "$2" | grep -E "${!var}" >/dev/null; }
 selected=()
 if [ "$mode" = changed ]; then
   every=0
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    if printf '%s\n' "$f" | grep -Eq "$ALL_PATHS"; then every=1; break; fi
+    if printf '%s\n' "$f" | grep -E "$ALL_PATHS" >/dev/null; then every=1; break; fi
     hit=0; for part in "${PARTS[@]}"; do claims "$part" "$f" && hit=1; done
     [ "$hit" -eq 1 ] && continue
-    printf '%s\n' "$f" | grep -Eq "$NO_PATHS" && continue
+    printf '%s\n' "$f" | grep -E "$NO_PATHS" >/dev/null && continue
     echo "check: no part claims $f, so every part runs. Add it to a part, ALL_PATHS or NO_PATHS." >&2
     every=1; break
   done <<<"$files"
   for part in "${PARTS[@]}"; do
     if [ "$every" -eq 1 ]; then present "$part" && selected+=("$part")
-    elif printf '%s\n' "$files" | grep -Eq "$(v="${part}_paths"; echo "${!v}")"; then selected+=("$part"); fi
+    elif printf '%s\n' "$files" | grep -E "$(v="${part}_paths"; echo "${!v}")" >/dev/null; then selected+=("$part"); fi
   done
 else
   for part in "${PARTS[@]}"; do
@@ -142,6 +145,18 @@ if [ -z "$only" ] || [ "$only" = repo ]; then
   if [ -x scripts/error-codes.sh ] && [ -f .agents/error-codes.tsv ]; then
     if scripts/error-codes.sh >"$log" 2>&1; then echo "check: errors ok"; else cat "$log"; failed+=("errors"); fi
     ran+=("errors")
+  fi
+
+  # What "done" means is well formed: every spec has checkable examples and no open question, and
+  # every feature on the map names a flow that exists. Skipped in the fast pre-commit mode, so a
+  # spec can be committed while it is still being written.
+  if [ "$mode" != staged ] && [ -x scripts/spec.sh ]; then
+    if scripts/spec.sh check >"$log" 2>&1; then echo "check: specs ok"; else cat "$log"; failed+=("specs"); fi
+    ran+=("specs")
+  fi
+  if [ "$mode" != staged ] && [ -x scripts/feature-map.sh ]; then
+    if scripts/feature-map.sh check >"$log" 2>&1; then echo "check: features ok"; else cat "$log"; failed+=("features"); fi
+    ran+=("features")
   fi
 
   # The ratchet: counts that may fall but never rise. Skipped in the fast pre-commit mode.

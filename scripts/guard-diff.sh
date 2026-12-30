@@ -19,15 +19,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 git rev-parse --verify -q "$base" >/dev/null || { echo "guard: base ref '$base' not found" >&2; exit 2; }
+# Compare with where this branch left the base, not with the base's tip: when the base has moved on,
+# its newer commits would otherwise read as this branch deleting files and tests.
+base="$(git merge-base "$base" HEAD 2>/dev/null || echo "$base")"
 
 blocks=0; warns=0
 block() { echo "BLOCK $1"; blocks=$((blocks + 1)); }
 warn()  { echo "WARN  $1"; warns=$((warns + 1)); }
 
-test_file='(\.|_)(test|spec)\.[a-z]+$|(^|/)tests?/|(^|/)test_[^/]+\.py$|_test\.(go|rs|py)$'
+test_file='(\.|_)(test|spec)\.[a-z]+$|(^|/)(tests?|verify)/|(^|/)test_[^/]+\.py$|_test\.(go|rs|py)$'
+flow_file='^(verify|e2e)/'
 test_decl='^\s*((test|it|describe)(\.each)?\(|#\[((tokio|sqlx)::)?test|def test_|func Test)'
 skip_pat='\.(skip|only|todo)\(|\b(xit|xdescribe|xtest)\(|#\[ignore|@pytest\.mark\.(skip|xfail)|\bt\.Skip\('
-suppress_pat='(eslint|oxlint)-disable|biome-ignore|@ts-(ignore|expect-error|nocheck)|#!?\[allow\(|# *type: *ignore|# *noqa|\bas any\b|--no-verify'
+suppress_pat='(eslint|oxlint)-disable|biome-ignore|@ts-(ignore|expect-error|nocheck)|#!?\[(allow|expect)\(|cfg_attr\(.*\b(allow|expect)\(|\bshape-allow\b|jscpd:ignore|# *type: *ignore|# *noqa|\bas any\b|--no-verify'
 secret_pat='AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|\bsk-[A-Za-z0-9_-]{24,}|\bghp_[A-Za-z0-9]{36}|\bxox[baprs]-[A-Za-z0-9-]{10,}'
 deps_file='(^|/)(package\.json|bun\.lock|pnpm-lock\.yaml|package-lock\.json|Cargo\.toml|Cargo\.lock|pyproject\.toml|uv\.lock|requirements[^/]*\.txt|go\.(mod|sum))$'
 
@@ -52,11 +56,20 @@ fi
 # 3. Tests deleted or thinned
 while IFS= read -r f; do [ -n "$f" ] && block "tests: $f was deleted"; done \
   < <(git diff --name-only --diff-filter=D "$base" HEAD | grep -E "$test_file" || true)
+while IFS=$'\t' read -r _ from to; do
+  [ -n "$from" ] && printf '%s\n' "$from" | grep -E "$test_file" >/dev/null && ! printf '%s\n' "$to" | grep -E "$test_file" >/dev/null \
+    && block "tests: $from was moved to $to, where nothing runs it as a test"
+done < <(git diff --name-status --diff-filter=R "$base" HEAD)
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   removed=$(git diff -U0 "$base" HEAD -- "$f" | grep -E '^-' | grep -Ev '^---' | sed 's/^-//' | grep -Ec "$test_decl" || true)
   added=$(git diff -U0 "$base" HEAD -- "$f" | grep -E '^\+' | grep -Ev '^\+\+\+' | sed 's/^+//' | grep -Ec "$test_decl" || true)
   [ "$removed" -gt "$added" ] && block "tests: $f lost $((removed - added)) test case(s)"
+  # A flow has no test declarations to count, so count its lines: one that got shorter checks less.
+  if printf '%s\n' "$f" | grep -E "$flow_file" >/dev/null; then
+    read -r plus minus _ < <(git diff --numstat "$base" HEAD -- "$f")
+    [ "${minus:-0}" != - ] && [ "${minus:-0}" -gt "${plus:-0}" ] && block "tests: the flow $f got shorter by $((minus - plus)) line(s) (a flow that checks less needs the owner's sign-off)"
+  fi
 done < <(git diff --name-only --diff-filter=M "$base" HEAD | grep -E "$test_file" || true)
 
 # 4-6. Added lines: skips, suppressions, secrets
