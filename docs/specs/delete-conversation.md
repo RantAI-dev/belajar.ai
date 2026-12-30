@@ -2,8 +2,8 @@
 
 Feature map: `docs/features/delete-conversation.md`
 
-**Draft.** Everything here is a proposal until the owner answers "Open questions" and the designer
-approves the images.
+**Draft.** The owner accepted the decisions and the examples on 30 December 2026. The designer has not
+approved the images yet.
 
 ## Problem and user
 
@@ -27,7 +27,7 @@ only rename it. `docs/spec.md` promises "export and delete" because the users ar
 
 ## Decisions
 
-Proposed, each with its reason. Q1 below accepts or changes them.
+Proposed with a reason each, and accepted by the owner on 30 December 2026.
 
 - D1. Deleting is permanent, because "delete" for a child's data has to mean it. One confirmation stands
   in front of it.
@@ -42,6 +42,9 @@ Proposed, each with its reason. Q1 below accepts or changes them.
   in another tab, and then "not found" means something else (E33).
 - D7. Practice made from the conversation stays, with its topic and score. The card says so. When an answer
   had no chapter, that topic is the question's own words (up to 100 characters), and Progres shows it.
+- D8. Nobody knows today how long the upstream and the database backups keep the questions. The card's words
+  are about what the student sees in the app. Neither the app nor anybody talking to a school promises that
+  every copy is gone. The owner finds out both periods; that does not hold up this feature.
 
 ## Design
 
@@ -70,7 +73,7 @@ Proposed, each with its reason. Q1 below accepts or changes them.
 ## Examples of done
 
 One row is one situation and what must then be true. The id is never reused: tests name it. All rows are
-proposed. A deletion is `DELETE /v1/conversations/{id}`.
+accepted. A deletion is `DELETE /v1/conversations/{id}`.
 
 | ID | Kind | Example | Checked by |
 |---|---|---|---|
@@ -131,8 +134,6 @@ What each risk means for this feature: the examples that settle it, or `none:` a
 
 ## Open questions
 
-- Q1. Owner: are D1 to D7 right? "Yes" accepts all seven and the proposed examples. D7 is the one to think about: the other choice is to replace such a topic with a neutral word.
-- Q2. Owner: the questions were already sent to the upstream to be answered, and database backups may still hold them. How long do both keep them, and should the student or the school be told? The card does not mention it today.
 - Q3. Owner: who from UI/UX approves the design? The person who wrote the spec may not.
 
 ## Slices
